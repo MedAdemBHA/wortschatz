@@ -1,4 +1,4 @@
-# 📚 Wortschatz — Learn German Vocabulary
+# 📚 Wortschatz   Learn German Vocabulary
 
 > **Wortschatz** (German for *"vocabulary"*) is a mobile app that helps **Tunisian self-learners** master German vocabulary and grammar using **spaced repetition** — the same proven memory technique used by Anki.
 
