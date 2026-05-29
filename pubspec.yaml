@@ -1,0 +1,60 @@
+name: wortschatz
+description: German learning app for Tunisian self-learners. Built with Flutter + SQLite.
+publish_to: 'none'
+version: 1.0.0+1
+
+environment:
+  sdk: '>=3.0.0 <4.0.0'
+
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_localizations:
+    sdk: flutter
+  cupertino_icons: ^1.0.6
+
+  # State management
+  flutter_riverpod: ^2.5.1
+
+  # Database
+  sqflite: ^2.3.3
+  path_provider: ^2.1.3
+  path: ^1.9.0
+
+  # Storage
+  shared_preferences: ^2.2.3
+
+  # Routing
+  go_router: ^14.2.0
+
+  # UI
+  flutter_animate: ^4.5.0
+  fl_chart: ^0.68.0
+  google_fonts: ^6.2.1
+
+  # Utilities
+  intl: ^0.19.0
+  uuid: ^4.4.0
+
+  # Notifications
+  flutter_local_notifications: ^17.2.4
+  timezone: ^0.9.4
+  flutter_timezone: ^3.0.0
+
+  # Home screen widget
+  home_widget: ^0.6.0
+
+  # Export / Import
+  share_plus: ^10.1.4
+  file_picker: ^8.1.6
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^4.0.0
+
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/
+    - assets/android/playstore-icon.png
