@@ -67,6 +67,27 @@ void main() {
     expect(availability.countForDeck(2), 1);
     expect(availability.allCount, 2);
   });
+
+  test('mixed availability counts unique cards without double counting',
+      () async {
+    final service = _service(
+      decks: [_deck(1, 'Mixed')],
+      cards: [
+        _card(1, 1, CardType.sentence, 'Guten Morgen'),
+        _card(2, 1, CardType.noun, 'der Tisch'),
+        _card(3, 1, CardType.verb, 'machen'),
+        _card(4, 1, CardType.preposition, 'mit'),
+      ],
+    );
+
+    final availability = await service.availabilityFor(
+      mode: PracticeMode.mixed,
+      exercise: ExerciseType.mixed,
+    );
+
+    expect(availability.countForDeck(1), 4);
+    expect(availability.allCount, 4);
+  });
 }
 
 PracticeAvailabilityService _service({

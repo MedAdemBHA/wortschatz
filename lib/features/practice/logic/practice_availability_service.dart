@@ -68,7 +68,7 @@ class PracticeAvailabilityService {
       case ExerciseType.conjugation:
         return _usableVerbCount(deckId);
       case ExerciseType.mixed:
-        return _mixedUsableCount(deckId);
+        return _cardCount(deckId: deckId);
     }
   }
 
@@ -76,14 +76,6 @@ class PracticeAvailabilityService {
     final cards = await _cards.getByDeck(deckId);
     if (type == null) return cards.length;
     return cards.where((card) => card.type == type).length;
-  }
-
-  Future<int> _mixedUsableCount(int deckId) async {
-    final flashcards = await _cardCount(deckId: deckId);
-    final cloze = await _cardCount(deckId: deckId, type: CardType.sentence);
-    final typing = await _cardCount(deckId: deckId, type: CardType.noun);
-    final conjugation = await _usableVerbCount(deckId);
-    return flashcards + cloze + typing + conjugation;
   }
 
   Future<int> _usableVerbCount(int deckId) async {
