@@ -80,7 +80,10 @@ class HomeScreen extends ConsumerWidget {
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 16),
                 child: stats.when(
-                  data: (st) => _DueCard(dueCount: st['due'] ?? 0),
+                  data: (st) => _DueCard(
+                    dueCount: st['due'] ?? 0,
+                    totalCards: st['total'] ?? 0,
+                  ),
                   loading: () => const _LoadingCard(),
                   error: (e, _) => const SizedBox.shrink(),
                 ),
@@ -91,36 +94,46 @@ class HomeScreen extends ConsumerWidget {
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 16),
                 child: stats.when(
-                  data: (st) => Row(
-                    children: [
-                      Expanded(
-                        child: _StatCard(
-                          icon: Icons.verified_outlined,
-                          label: s.statusMastered,
-                          value: '${st['mastered'] ?? 0}',
-                          color: AppColors.success,
+                  data: (st) {
+                    final total = st['total'] ?? 0;
+                    if (total == 0) return const SizedBox.shrink();
+                    return Row(
+                      children: [
+                        Expanded(
+                          child: _StatCard(
+                            icon: Icons.verified_outlined,
+                            label: total < 5
+                                ? '${s.statusMastered} / $total'
+                                : s.statusMastered,
+                            value: '${st['mastered'] ?? 0}',
+                            color: AppColors.success,
+                          ),
                         ),
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: _StatCard(
-                          icon: Icons.trending_up_outlined,
-                          label: s.statusLearning,
-                          value: '${st['learning'] ?? 0}',
-                          color: AppColors.warning,
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: _StatCard(
+                            icon: Icons.trending_up_outlined,
+                            label: total < 5
+                                ? '${s.statusLearning} / $total'
+                                : s.statusLearning,
+                            value: '${st['learning'] ?? 0}',
+                            color: AppColors.warning,
+                          ),
                         ),
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: _StatCard(
-                          icon: Icons.fiber_new_outlined,
-                          label: s.statusNew,
-                          value: '${st['new'] ?? 0}',
-                          color: AppColors.primary,
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: _StatCard(
+                            icon: Icons.fiber_new_outlined,
+                            label: total < 5
+                                ? '${s.statusNew} / $total'
+                                : s.statusNew,
+                            value: '${st['new'] ?? 0}',
+                            color: AppColors.primary,
+                          ),
                         ),
-                      ),
-                    ],
-                  ),
+                      ],
+                    );
+                  },
                   loading: () => const SizedBox(height: 80),
                   error: (e, _) => const SizedBox.shrink(),
                 ),
@@ -358,11 +371,66 @@ class _EmptyDecksCard extends StatelessWidget {
 
 class _DueCard extends StatelessWidget {
   final int dueCount;
-  const _DueCard({required this.dueCount});
+  final int totalCards;
+  const _DueCard({required this.dueCount, required this.totalCards});
 
   @override
   Widget build(BuildContext context) {
     final s = context.strings;
+    if (totalCards == 0) {
+      return Container(
+        padding: const EdgeInsets.all(18),
+        decoration: BoxDecoration(
+          color: Theme.of(context).cardColor,
+          borderRadius: BorderRadius.circular(22),
+          border: Border.all(color: Theme.of(context).dividerColor),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withOpacity(0.06),
+              blurRadius: 14,
+              offset: const Offset(0, 7),
+            ),
+          ],
+        ),
+        child: Row(
+          children: [
+            const NotebookHero(width: 92, height: 78, compact: true),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    s.noCardsYet,
+                    style: const TextStyle(
+                      fontWeight: FontWeight.bold,
+                      fontSize: 17,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    s.noCardsSubtitle,
+                    style: TextStyle(
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                      fontSize: 13,
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: ElevatedButton.icon(
+                      onPressed: () => context.go('/decks'),
+                      icon: const Icon(Icons.add),
+                      label: Text(s.addPaper),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      );
+    }
     return Container(
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
@@ -402,7 +470,7 @@ class _DueCard extends StatelessWidget {
               Expanded(
                 child: Text(
                   dueCount > 0 ? s.dueToday : s.noCardsDue,
-                  style: TextStyle(
+                  style: const TextStyle(
                     color: Colors.white,
                     fontWeight: FontWeight.w700,
                   ),

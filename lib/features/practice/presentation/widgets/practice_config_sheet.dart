@@ -4,6 +4,7 @@ import '../../../../core/theme/app_colors.dart';
 import '../../../../features/decks/data/deck_repository.dart';
 import '../../../../shared/models/deck.dart';
 import '../../models/exercise_type.dart';
+import '../../logic/mixed_practice_planner.dart';
 import '../../models/practice_config.dart';
 import '../../models/practice_mode.dart';
 
@@ -26,6 +27,9 @@ class _PracticeConfigSheetState extends State<PracticeConfigSheet> {
   late ExerciseType _interaction;
   List<Deck> _decks = [];
   bool _loadingDecks = true;
+  bool _loadingPreview = false;
+  MixedPracticePlan? _mixedPreview;
+  int _previewRequestId = 0;
 
   static const _sizes = [10, 20, 30, 50];
 
@@ -35,6 +39,7 @@ class _PracticeConfigSheetState extends State<PracticeConfigSheet> {
     _config = PracticeConfig(cardTypeFilter: widget.mode.cardType);
     _interaction = widget.mode.interactions.first;
     _loadDecks();
+    _refreshPreview();
   }
 
   Future<void> _loadDecks() async {
@@ -43,6 +48,23 @@ class _PracticeConfigSheetState extends State<PracticeConfigSheet> {
     setState(() {
       _decks = decks;
       _loadingDecks = false;
+    });
+  }
+
+  void _setConfig(PracticeConfig config) {
+    setState(() => _config = config);
+    _refreshPreview();
+  }
+
+  Future<void> _refreshPreview() async {
+    if (widget.mode != PracticeMode.mixed) return;
+    final requestId = ++_previewRequestId;
+    setState(() => _loadingPreview = true);
+    final plan = await const MixedPracticePlanner().buildPlan(_config);
+    if (!mounted || requestId != _previewRequestId) return;
+    setState(() {
+      _mixedPreview = plan;
+      _loadingPreview = false;
     });
   }
 
@@ -108,7 +130,8 @@ class _PracticeConfigSheetState extends State<PracticeConfigSheet> {
                         Text(
                           s.configureSession,
                           style: TextStyle(
-                            color: Theme.of(context).colorScheme.onSurfaceVariant,
+                            color:
+                                Theme.of(context).colorScheme.onSurfaceVariant,
                             fontSize: 13,
                           ),
                         ),
@@ -147,6 +170,17 @@ class _PracticeConfigSheetState extends State<PracticeConfigSheet> {
                     const SizedBox(height: 24),
                   ],
 
+                  _SectionLabel(s.chooseExercise),
+                  const SizedBox(height: 10),
+                  _PracticeSummary(
+                    mode: widget.mode,
+                    interaction: _interaction,
+                    config: _config,
+                    mixedPreview: _mixedPreview,
+                    loadingPreview: _loadingPreview,
+                  ),
+                  const SizedBox(height: 24),
+
                   // ── Deck selector ──────────────────────────────
                   _SectionLabel(s.papers),
                   const SizedBox(height: 10),
@@ -159,18 +193,16 @@ class _PracticeConfigSheetState extends State<PracticeConfigSheet> {
                             _DeckChip(
                               label: s.allDecks,
                               selected: _config.deckId == null,
-                              onTap: () => setState(
-                                () =>
-                                    _config = _config.copyWith(clearDeck: true),
-                              ),
+                              onTap: () =>
+                                  _setConfig(_config.copyWith(clearDeck: true)),
                             ),
                             ..._decks.map(
                               (d) => _DeckChip(
                                 label: d.name,
                                 selected: _config.deckId == d.id,
                                 color: Color(d.color),
-                                onTap: () => setState(
-                                  () => _config = _config.copyWith(
+                                onTap: () => _setConfig(
+                                  _config.copyWith(
                                     deckId: d.id,
                                     deckName: d.name,
                                   ),
@@ -192,9 +224,8 @@ class _PracticeConfigSheetState extends State<PracticeConfigSheet> {
                             child: _SizeChip(
                               value: n,
                               selected: _config.sessionSize == n,
-                              onTap: () => setState(
-                                () =>
-                                    _config = _config.copyWith(sessionSize: n),
+                              onTap: () => _setConfig(
+                                _config.copyWith(sessionSize: n),
                               ),
                             ),
                           ),
@@ -212,9 +243,8 @@ class _PracticeConfigSheetState extends State<PracticeConfigSheet> {
                     title: s.presetFocusNew,
                     desc: s.presetFocusNewDesc,
                     selected: _config.preset == PracticePreset.focusNew,
-                    onTap: () => setState(
-                      () => _config =
-                          _config.copyWith(preset: PracticePreset.focusNew),
+                    onTap: () => _setConfig(
+                      _config.copyWith(preset: PracticePreset.focusNew),
                     ),
                   ),
                   const SizedBox(height: 8),
@@ -224,9 +254,8 @@ class _PracticeConfigSheetState extends State<PracticeConfigSheet> {
                     title: s.presetBalanced,
                     desc: s.presetBalancedDesc,
                     selected: _config.preset == PracticePreset.balanced,
-                    onTap: () => setState(
-                      () => _config =
-                          _config.copyWith(preset: PracticePreset.balanced),
+                    onTap: () => _setConfig(
+                      _config.copyWith(preset: PracticePreset.balanced),
                     ),
                   ),
                   const SizedBox(height: 8),
@@ -236,9 +265,8 @@ class _PracticeConfigSheetState extends State<PracticeConfigSheet> {
                     title: s.presetRevision,
                     desc: s.presetRevisionDesc,
                     selected: _config.preset == PracticePreset.revision,
-                    onTap: () => setState(
-                      () => _config =
-                          _config.copyWith(preset: PracticePreset.revision),
+                    onTap: () => _setConfig(
+                      _config.copyWith(preset: PracticePreset.revision),
                     ),
                   ),
                   const SizedBox(height: 8),
@@ -248,9 +276,8 @@ class _PracticeConfigSheetState extends State<PracticeConfigSheet> {
                     title: s.presetMastered,
                     desc: s.presetMasteredDesc,
                     selected: _config.preset == PracticePreset.deepReview,
-                    onTap: () => setState(
-                      () => _config =
-                          _config.copyWith(preset: PracticePreset.deepReview),
+                    onTap: () => _setConfig(
+                      _config.copyWith(preset: PracticePreset.deepReview),
                     ),
                   ),
                   const SizedBox(height: 32),
@@ -285,6 +312,120 @@ class _PracticeConfigSheetState extends State<PracticeConfigSheet> {
 }
 
 // ── Helper widgets ────────────────────────────────────────────────
+
+class _PracticeSummary extends StatelessWidget {
+  final PracticeMode mode;
+  final ExerciseType interaction;
+  final PracticeConfig config;
+  final MixedPracticePlan? mixedPreview;
+  final bool loadingPreview;
+
+  const _PracticeSummary({
+    required this.mode,
+    required this.interaction,
+    required this.config,
+    required this.mixedPreview,
+    required this.loadingPreview,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final s = context.strings;
+    final scope = config.deckName ?? s.allDecks;
+
+    if (mode == PracticeMode.mixed) {
+      final counts = mixedPreview?.counts ?? const {};
+      final visibleCounts = mixedExerciseOrder
+          .where((type) => (counts[type] ?? 0) > 0)
+          .map((type) => _SummaryBadge(
+                icon: PracticeMode.exerciseIcon(type),
+                label: '${PracticeMode.exerciseLabel(s, type)} ${counts[type]}',
+              ))
+          .toList();
+
+      return _SummaryBox(
+        children: [
+          _SummaryBadge(icon: '📚', label: scope),
+          if (loadingPreview)
+            const SizedBox(
+              width: 18,
+              height: 18,
+              child: CircularProgressIndicator(strokeWidth: 2),
+            )
+          else if (visibleCounts.isEmpty)
+            _SummaryBadge(icon: '!', label: s.noCardsYet)
+          else
+            ...visibleCounts,
+        ],
+      );
+    }
+
+    return _SummaryBox(
+      children: [
+        _SummaryBadge(icon: '📚', label: scope),
+        _SummaryBadge(
+          icon: PracticeMode.exerciseIcon(interaction),
+          label: PracticeMode.exerciseLabel(s, interaction),
+        ),
+      ],
+    );
+  }
+}
+
+class _SummaryBox extends StatelessWidget {
+  final List<Widget> children;
+
+  const _SummaryBox({required this.children});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: Theme.of(context).colorScheme.surfaceContainerHighest,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: Theme.of(context).dividerColor),
+      ),
+      child: Wrap(
+        spacing: 8,
+        runSpacing: 8,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: children,
+      ),
+    );
+  }
+}
+
+class _SummaryBadge extends StatelessWidget {
+  final String icon;
+  final String label;
+
+  const _SummaryBadge({required this.icon, required this.label});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      decoration: BoxDecoration(
+        color: Theme.of(context).cardColor,
+        borderRadius: BorderRadius.circular(999),
+        border: Border.all(color: Theme.of(context).dividerColor),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(icon, style: const TextStyle(fontSize: 13)),
+          const SizedBox(width: 5),
+          Text(
+            label,
+            style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+          ),
+        ],
+      ),
+    );
+  }
+}
 
 class _SectionLabel extends StatelessWidget {
   final String text;
@@ -325,7 +466,8 @@ class _InteractionChip extends StatelessWidget {
                 : Colors.transparent,
             borderRadius: BorderRadius.circular(14),
             border: Border.all(
-              color: selected ? AppColors.primary : Theme.of(context).dividerColor,
+              color:
+                  selected ? AppColors.primary : Theme.of(context).dividerColor,
               width: selected ? 2 : 1,
             ),
           ),

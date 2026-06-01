@@ -47,7 +47,7 @@ class _AddCardScreenState extends ConsumerState<AddCardScreen> {
   final _example = TextEditingController();
   final _notes = TextEditingController();
   final _tagInput = TextEditingController();
-  List<String> _tags = [];
+  final List<String> _tags = [];
 
   final _infinitiv = TextEditingController();
   final _stamm1 = TextEditingController();
@@ -167,6 +167,9 @@ class _AddCardScreenState extends ConsumerState<AddCardScreen> {
     super.dispose();
   }
 
+  String _requiredFieldMessage(AppStrings s, String label) =>
+      '$label: ${s.fieldRequired}';
+
   Future<void> _save() async {
     final s = context.strings;
     final front = _selectedType == CardType.verb
@@ -180,16 +183,17 @@ class _AddCardScreenState extends ConsumerState<AddCardScreen> {
       });
       String msg;
       if (front.isEmpty && back.isEmpty) {
-        final frontLabel = _selectedType == CardType.verb ? s.infinitiv : s.inGerman;
+        final frontLabel =
+            _selectedType == CardType.verb ? s.infinitiv : s.inGerman;
         msg = '$frontLabel & ${s.inNative}: ${s.emptyField}';
       } else if (front.isEmpty) {
-        final frontLabel = _selectedType == CardType.verb ? s.infinitiv : s.inGerman;
+        final frontLabel =
+            _selectedType == CardType.verb ? s.infinitiv : s.inGerman;
         msg = '$frontLabel: ${s.emptyField}';
       } else {
         msg = '${s.inNative}: ${s.emptyField}';
       }
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(msg)));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
       return;
     }
 
@@ -318,39 +322,36 @@ class _AddCardScreenState extends ConsumerState<AddCardScreen> {
                       _TypeChip(
                         label: '💬 ${s.phrase}',
                         selected: _selectedType == CardType.sentence,
-                        onTap: () =>
-                            setState(() {
-                              _selectedType = CardType.sentence;
-                              _validate = false;
-                            }),
+                        onTap: () => setState(() {
+                          _selectedType = CardType.sentence;
+                          _validate = false;
+                        }),
                       ),
                       const SizedBox(width: 8),
                       _TypeChip(
                         label: '⚡ ${s.verb}',
                         selected: _selectedType == CardType.verb,
-                        onTap: () =>
-                            setState(() {
-                              _selectedType = CardType.verb;
-                              _validate = false;
-                            }),
+                        onTap: () => setState(() {
+                          _selectedType = CardType.verb;
+                          _validate = false;
+                        }),
                       ),
                       const SizedBox(width: 8),
                       _TypeChip(
                         label: '📝 ${s.noun}',
                         selected: _selectedType == CardType.noun,
-                        onTap: () =>
-                            setState(() {
-                              _selectedType = CardType.noun;
-                              _validate = false;
-                            }),
+                        onTap: () => setState(() {
+                          _selectedType = CardType.noun;
+                          _validate = false;
+                        }),
                       ),
                       const SizedBox(width: 8),
                       _TypeChip(
                         label: '🔗 ${s.preposition}',
                         selected: _selectedType == CardType.preposition,
                         onTap: () => setState(() {
-                            _selectedType = CardType.preposition;
-                            _validate = false;
+                          _selectedType = CardType.preposition;
+                          _validate = false;
                         }),
                       ),
                     ],
@@ -367,7 +368,9 @@ class _AddCardScreenState extends ConsumerState<AddCardScreen> {
                   decoration: InputDecoration(
                     labelText: s.inNative,
                     hintText: s.typeNativeHint,
-                    errorText: _validate && _back.text.trim().isEmpty ? s.fieldRequired : null,
+                    errorText: _validate && _back.text.trim().isEmpty
+                        ? _requiredFieldMessage(s, s.inNative)
+                        : null,
                   ),
                   maxLines: 2,
                 ),
@@ -450,7 +453,9 @@ class _AddCardScreenState extends ConsumerState<AddCardScreen> {
             decoration: InputDecoration(
               labelText: s.inGerman,
               hintText: s.typePhraseHint,
-              errorText: _validate && _front.text.trim().isEmpty ? s.fieldRequired : null,
+              errorText: _validate && _front.text.trim().isEmpty
+                  ? _requiredFieldMessage(s, s.inGerman)
+                  : null,
             ),
             textDirection: TextDirection.ltr,
             maxLines: 3,
@@ -464,7 +469,9 @@ class _AddCardScreenState extends ConsumerState<AddCardScreen> {
             decoration: InputDecoration(
               labelText: s.infinitiv,
               hintText: s.verbInfinitivHint,
-              errorText: _validate && _infinitiv.text.trim().isEmpty ? s.fieldRequired : null,
+              errorText: _validate && _infinitiv.text.trim().isEmpty
+                  ? _requiredFieldMessage(s, s.infinitiv)
+                  : null,
             ),
             textDirection: TextDirection.ltr,
           ),
@@ -530,8 +537,7 @@ class _AddCardScreenState extends ConsumerState<AddCardScreen> {
                         borderRadius: BorderRadius.circular(12),
                         border: selected
                             ? null
-                            : Border.all(
-                                color: Theme.of(context).dividerColor),
+                            : Border.all(color: Theme.of(context).dividerColor),
                       ),
                       child: Center(
                         child: Text(
@@ -688,7 +694,9 @@ class _AddCardScreenState extends ConsumerState<AddCardScreen> {
             decoration: InputDecoration(
               labelText: s.nounWord,
               hintText: s.nounWordHint,
-              errorText: _validate && _front.text.trim().isEmpty ? s.fieldRequired : null,
+              errorText: _validate && _front.text.trim().isEmpty
+                  ? _requiredFieldMessage(s, s.nounWord)
+                  : null,
             ),
             textDirection: TextDirection.ltr,
           ),
@@ -726,7 +734,9 @@ class _AddCardScreenState extends ConsumerState<AddCardScreen> {
             decoration: InputDecoration(
               labelText: s.prepositionLabel,
               hintText: s.prepositionHint,
-              errorText: _validate && _front.text.trim().isEmpty ? s.fieldRequired : null,
+              errorText: _validate && _front.text.trim().isEmpty
+                  ? _requiredFieldMessage(s, s.prepositionLabel)
+                  : null,
             ),
             textDirection: TextDirection.ltr,
           ),
@@ -1077,9 +1087,7 @@ class _ConjugationSection extends StatelessWidget {
                           fontWeight: FontWeight.w600,
                           color: selected
                               ? Colors.white
-                              : Theme.of(context)
-                                  .colorScheme
-                                  .onSurfaceVariant,
+                              : Theme.of(context).colorScheme.onSurfaceVariant,
                         ),
                       ),
                     ),
@@ -1104,8 +1112,9 @@ class _ConjugationSection extends StatelessWidget {
                             style: TextStyle(
                               fontSize: 13,
                               fontWeight: FontWeight.w600,
-                              color:
-                                  Theme.of(context).colorScheme.onSurfaceVariant,
+                              color: Theme.of(context)
+                                  .colorScheme
+                                  .onSurfaceVariant,
                             ),
                           ),
                         ),
