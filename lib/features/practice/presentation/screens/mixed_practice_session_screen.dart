@@ -34,6 +34,7 @@ class _MixedPracticeSessionScreenState
   bool _submitted = false;
   bool _correct = false;
   bool _showBack = false;
+  bool _overrideApplied = false;
   int _score = 0;
   int? _sessionId;
   late final DateTime _startTime;
@@ -115,9 +116,11 @@ class _MixedPracticeSessionScreenState
   void _overrideCorrect() {
     final task = _tasks[_index];
     if (_correct || task.card.id == null) return;
+    if (_overrideApplied) return;
     ReviewRepository().updateLastLogToCorrect(task.card.id!);
     setState(() {
       _correct = true;
+      _overrideApplied = true;
       _score++;
     });
   }
@@ -151,6 +154,7 @@ class _MixedPracticeSessionScreenState
       _submitted = false;
       _correct = false;
       _showBack = false;
+      _overrideApplied = false;
     });
     _controller.clear();
     for (final c in _conjControllers.values) {
@@ -186,6 +190,7 @@ class _MixedPracticeSessionScreenState
           _submitted = false;
           _correct = false;
           _showBack = false;
+          _overrideApplied = false;
           _tasks.shuffle();
         });
         _controller.clear();
@@ -367,7 +372,7 @@ class _MixedPracticeSessionScreenState
             strings: s,
             answerLtr: exercise.answerLtr,
           ),
-          if (!_correct) ...[
+          if (!_correct && !_overrideApplied) ...[
             const SizedBox(height: 6),
             Align(
               alignment: AlignmentDirectional.centerEnd,
@@ -585,7 +590,7 @@ class _MixedPracticeSessionScreenState
             strings: s,
             answerLtr: true,
           ),
-          if (!_correct) ...[
+          if (!_correct && !_overrideApplied) ...[
             const SizedBox(height: 6),
             Align(
               alignment: AlignmentDirectional.centerEnd,

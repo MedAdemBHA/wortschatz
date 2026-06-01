@@ -66,7 +66,7 @@ class PracticeScreen extends StatelessWidget {
             physics: const NeverScrollableScrollPhysics(),
             crossAxisSpacing: 12,
             mainAxisSpacing: 12,
-            childAspectRatio: 0.9,
+            childAspectRatio: 0.82,
             children: [
               for (final mode in const [
                 PracticeMode.phrases,
@@ -131,7 +131,13 @@ class _GridModeCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.center,
           children: [
-            PracticeModeArt(icon: icon, color: color),
+            SizedBox(
+              height: 82,
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: PracticeModeArt(icon: icon, color: color),
+              ),
+            ),
             const Spacer(),
             Text(
               title,
@@ -139,19 +145,25 @@ class _GridModeCard extends StatelessWidget {
                 fontSize: 15,
                 fontWeight: FontWeight.bold,
                 color: Theme.of(context).colorScheme.onSurface,
-              ),
-              textAlign: TextAlign.center,
-            ),
-            const SizedBox(height: 2),
-            Text(
-              subtitle,
-              style: TextStyle(
-                color: Theme.of(context).colorScheme.onSurfaceVariant,
-                fontSize: 11,
+                height: 1.12,
               ),
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
               textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: 4),
+            Flexible(
+              child: Text(
+                subtitle,
+                style: TextStyle(
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  fontSize: 11,
+                  height: 1.18,
+                ),
+                maxLines: 3,
+                overflow: TextOverflow.ellipsis,
+                textAlign: TextAlign.center,
+              ),
             ),
           ],
         ),

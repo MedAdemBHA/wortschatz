@@ -45,6 +45,7 @@ class _ConjugationPracticeScreenState
   int _index = 0;
   bool _loading = true;
   bool _submitted = false;
+  bool _overrideApplied = false;
   int _score = 0;
   int? _sessionId;
   late final DateTime _startTime;
@@ -225,10 +226,14 @@ class _ConjugationPracticeScreenState
   void _overrideCorrect() {
     final table = _tables[_index];
     if (_allCorrect(table)) return; // already counted
+    if (_overrideApplied) return;
     if (table.card.id != null) {
       ReviewRepository().updateLastLogToCorrect(table.card.id!);
     }
-    setState(() => _score++);
+    setState(() {
+      _overrideApplied = true;
+      _score++;
+    });
   }
 
   void _next() {
@@ -239,6 +244,7 @@ class _ConjugationPracticeScreenState
     setState(() {
       _index++;
       _submitted = false;
+      _overrideApplied = false;
     });
     for (final c in _controllers.values) {
       c.clear();
@@ -267,6 +273,7 @@ class _ConjugationPracticeScreenState
           _index = 0;
           _score = 0;
           _submitted = false;
+          _overrideApplied = false;
           _tables.shuffle();
         });
         for (final c in _controllers.values) {
@@ -441,7 +448,7 @@ class _ConjugationPracticeScreenState
                   20, 0, 20, MediaQuery.of(context).padding.bottom + 12),
               child: Column(
                 children: [
-                  if (_submitted && !_allCorrect(table))
+                  if (_submitted && !_allCorrect(table) && !_overrideApplied)
                     Align(
                       alignment: AlignmentDirectional.centerEnd,
                       child: TextButton.icon(
