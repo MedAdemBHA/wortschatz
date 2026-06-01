@@ -295,6 +295,21 @@ Future<void> seedDatabase(Database db) async {
         'form': v.praet[i],
       });
     }
+    final stammParts = v.stamm.split(RegExp(r'\s*–\s*|\s*\|\s*'));
+    final participle = stammParts.length >= 3 ? stammParts[2].trim() : '';
+    if (participle.isNotEmpty) {
+      final List<String> auxConjs = v.aux == 'sein'
+          ? ['bin', 'bist', 'ist', 'sind', 'seid', 'sind']
+          : ['habe', 'hast', 'hat', 'haben', 'habt', 'haben'];
+      for (int i = 0; i < 6; i++) {
+        await db.insert('verb_conjugations', {
+          'card_id': cardId,
+          'tense': 'perfekt',
+          'person': persons[i],
+          'form': '${auxConjs[i]} $participle',
+        });
+      }
+    }
     await addReview(cardId);
   }
 

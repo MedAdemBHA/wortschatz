@@ -50,29 +50,97 @@ class ClozeExercise extends PracticeExercise {
 
     final questions = <PracticeQuestion>[];
     for (final card in pool) {
-      final example = card.example;
-      if (example == null || example.isEmpty) continue;
       final front = card.front.trim();
       if (front.isEmpty) continue;
 
-      final idx = example.toLowerCase().indexOf(front.toLowerCase());
-      if (idx == -1) continue;
+      if (card.type == CardType.sentence || card.example == null || card.example!.trim().isEmpty) {
+        // For sentences/phrases (or cards without a separate example sentence),
+        // the front phrase itself is the target sentence we want to blank a word from.
+        final blank = _selectBlankWord(front);
+        if (blank.isEmpty) continue;
 
-      final original = example.substring(idx, idx + front.length);
-      questions.add(PracticeQuestion(
-        card: card,
-        prompt: example,
-        answer: original,
-        extra: ClozeParts(
-          before: example.substring(0, idx),
-          after: example.substring(idx + front.length),
-          blank: original,
-        ),
-      ));
+        // Strip brackets/braces from the display sentence
+        final displaySentence = front
+            .replaceAll('[$blank]', blank)
+            .replaceAll('{$blank}', blank);
+
+        final idx = displaySentence.toLowerCase().indexOf(blank.toLowerCase());
+        if (idx == -1) continue;
+
+        final original = displaySentence.substring(idx, idx + blank.length);
+        questions.add(PracticeQuestion(
+          card: card,
+          prompt: displaySentence,
+          answer: original,
+          extra: ClozeParts(
+            before: displaySentence.substring(0, idx),
+            after: displaySentence.substring(idx + blank.length),
+            blank: original,
+          ),
+        ));
+      } else {
+        // Standard vocabulary behavior: find card.front inside card.example
+        final example = card.example!.trim();
+        final idx = example.toLowerCase().indexOf(front.toLowerCase());
+        if (idx == -1) continue;
+
+        final original = example.substring(idx, idx + front.length);
+        questions.add(PracticeQuestion(
+          card: card,
+          prompt: example,
+          answer: original,
+          extra: ClozeParts(
+            before: example.substring(0, idx),
+            after: example.substring(idx + front.length),
+            blank: original,
+          ),
+        ));
+      }
     }
 
     questions.shuffle();
     return questions.take(target).toList();
+  }
+
+  String _selectBlankWord(String sentence) {
+    // Check brackets first
+    final bracketMatch = RegExp(r'\[([^\]\s]+)\]').firstMatch(sentence);
+    if (bracketMatch != null) {
+      return bracketMatch.group(1)!;
+    }
+    final curlyMatch = RegExp(r'\{([^\}\s]+)\}').firstMatch(sentence);
+    if (curlyMatch != null) {
+      return curlyMatch.group(1)!;
+    }
+
+    // Remove punctuation and split into words
+    final cleaned = sentence.replaceAll(RegExp(r'[.,!?;\(\)]'), '');
+    final words = cleaned.split(RegExp(r'\s+')).where((w) => w.isNotEmpty).toList();
+    if (words.isEmpty) return '';
+
+    // German stop words list
+    const stopWords = {
+      'ich', 'du', 'er', 'sie', 'es', 'wir', 'ihr', 'ist', 'sind', 'bin', 'bist',
+      'war', 'und', 'der', 'die', 'das', 'ein', 'eine', 'einen', 'einem', 'einer',
+      'eines', 'in', 'im', 'an', 'am', 'zu', 'zur', 'zum', 'auf', 'mit', 'von',
+      'aus', 'bei', 'nach', 'für', 'um', 'über', 'unter', 'vor', 'neben', 'zwischen',
+      'dem', 'den', 'des', 'ihnen', 'mein', 'dein', 'sein', 'unser',
+      'euer', 'mich', 'dich', 'sich', 'uns', 'euch', 'ja', 'nein', 'wie', 'wo',
+      'was', 'wer', 'woher', 'warum', 'wann'
+    };
+
+    // Filter out stop words
+    final candidates = words.where((w) => !stopWords.contains(w.toLowerCase())).toList();
+
+    if (candidates.isNotEmpty) {
+      // Return the longest candidate to make it an interesting word to guess
+      candidates.sort((a, b) => b.length.compareTo(a.length));
+      return candidates.first;
+    }
+
+    // Fallback to the longest word in the sentence
+    words.sort((a, b) => b.length.compareTo(a.length));
+    return words.first;
   }
 
   @override

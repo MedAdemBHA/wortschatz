@@ -259,6 +259,7 @@ class _CardWidget extends StatefulWidget {
 class _CardWidgetState extends State<_CardWidget> {
   Map<String, Map<String, String>> _conjMap = {};
   bool _conjLoaded = false;
+  String? _stammformen;
 
   @override
   void didUpdateWidget(_CardWidget old) {
@@ -269,14 +270,42 @@ class _CardWidgetState extends State<_CardWidget> {
   }
 
   Future<void> _loadConj() async {
-    final conjs = await CardRepository().getConjugations(widget.card.id!);
+    final repo = CardRepository();
+    final conjs = await repo.getConjugations(widget.card.id!);
+    final vd = await repo.getVerbDetails(widget.card.id!);
     if (!mounted) return;
+
     final map = <String, Map<String, String>>{};
     for (final c in conjs) {
-      map.putIfAbsent(c.tense, () => {})[c.person] = c.form;
+      final person = c.person == 'er' ? 'er/sie/es' : (c.person == 'sie' ? 'sie/Sie' : c.person);
+      map.putIfAbsent(c.tense, () => {})[person] = c.form;
     }
+
+    String? stamm;
+    if (vd != null && vd.stammformen != null && vd.stammformen!.isNotEmpty) {
+      stamm = vd.stammformen!.replaceAll('|', ' – ');
+    }
+
+    // Dynamically generate Perfekt if missing
+    if (!map.containsKey('perfekt') && vd != null) {
+      final stammParts = vd.stammformen != null ? vd.stammformen!.split(RegExp(r'\s*–\s*|\s*\|\s*')) : <String>[];
+      final participle = stammParts.length >= 3 ? stammParts[2].trim() : '';
+      if (participle.isNotEmpty && vd.auxiliary != null) {
+        final List<String> auxConjs = vd.auxiliary == 'sein'
+            ? ['bin', 'bist', 'ist', 'sind', 'seid', 'sind']
+            : ['habe', 'hast', 'hat', 'haben', 'habt', 'haben'];
+        final Map<String, String> generatedPerfekt = {};
+        final persons = ['ich', 'du', 'er/sie/es', 'wir', 'ihr', 'sie/Sie'];
+        for (int i = 0; i < 6; i++) {
+          generatedPerfekt[persons[i]] = '${auxConjs[i]} $participle';
+        }
+        map['perfekt'] = generatedPerfekt;
+      }
+    }
+
     setState(() {
       _conjMap = map;
+      _stammformen = stamm;
       _conjLoaded = true;
     });
   }
@@ -383,12 +412,12 @@ class _CardWidgetState extends State<_CardWidget> {
                         ),
                         // Verb: stammformen + conjugation table
                         if (card.type == CardType.verb) ...[
-                          if (card.notes != null && card.notes!.isNotEmpty) ...[
+                          if ((_stammformen ?? card.notes) != null && (_stammformen ?? card.notes)!.isNotEmpty) ...[
                             const SizedBox(height: 14),
                             _InfoRow(
                               icon: '🔄',
                               label: strings.stammformen,
-                              value: card.notes!,
+                              value: (_stammformen ?? card.notes)!.replaceAll('|', ' – '),
                               color: const Color(0xFF8B5CF6),
                             ),
                           ],
@@ -659,7 +688,7 @@ class _ConjugationTableState extends State<_ConjugationTable> {
     'Futur',
     'Imperativ'
   ];
-  static const _persons = ['ich', 'du', 'er', 'wir', 'ihr', 'sie'];
+  static const _persons = ['ich', 'du', 'er/sie/es', 'wir', 'ihr', 'sie/Sie'];
 
   String _selected = 'praesens';
 
@@ -730,7 +759,11 @@ class _ConjugationTableState extends State<_ConjugationTable> {
             padding: const EdgeInsets.all(12),
             child: Column(
               children: _persons.map((p) {
-                final form = currentForms[p];
+                var form = currentForms[p];
+                if (form == null) {
+                  if (p == 'er/sie/es') form = currentForms['er'];
+                  if (p == 'sie/Sie') form = currentForms['sie'];
+                }
                 if (form == null) return const SizedBox.shrink();
                 return Padding(
                   padding: const EdgeInsets.only(bottom: 6),

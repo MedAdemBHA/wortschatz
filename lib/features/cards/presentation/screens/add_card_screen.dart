@@ -37,9 +37,10 @@ const _tenseLabels = [
   'Futur',
   'Imperativ',
 ];
-const _persons = ['ich', 'du', 'er', 'wir', 'ihr', 'sie'];
+const _persons = ['ich', 'du', 'er/sie/es', 'wir', 'ihr', 'sie/Sie'];
 
 class _AddCardScreenState extends ConsumerState<AddCardScreen> {
+  bool _validate = false;
   late CardType _selectedType;
   final _front = TextEditingController();
   final _back = TextEditingController();
@@ -114,7 +115,10 @@ class _AddCardScreenState extends ConsumerState<AddCardScreen> {
           }
         }
         for (final c in conjs) {
-          _conjControllers[c.tense]?[c.person]?.text = c.form;
+          final person = c.person == 'er'
+              ? 'er/sie/es'
+              : (c.person == 'sie' ? 'sie/Sie' : c.person);
+          _conjControllers[c.tense]?[person]?.text = c.form;
         }
       });
     } else if (card.type == CardType.noun) {
@@ -171,8 +175,21 @@ class _AddCardScreenState extends ConsumerState<AddCardScreen> {
     final back = _back.text.trim();
 
     if (front.isEmpty || back.isEmpty) {
+      setState(() {
+        _validate = true;
+      });
+      String msg;
+      if (front.isEmpty && back.isEmpty) {
+        final frontLabel = _selectedType == CardType.verb ? s.infinitiv : s.inGerman;
+        msg = '$frontLabel & ${s.inNative}: ${s.emptyField}';
+      } else if (front.isEmpty) {
+        final frontLabel = _selectedType == CardType.verb ? s.infinitiv : s.inGerman;
+        msg = '$frontLabel: ${s.emptyField}';
+      } else {
+        msg = '${s.inNative}: ${s.emptyField}';
+      }
       ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(s.emptyField)));
+          .showSnackBar(SnackBar(content: Text(msg)));
       return;
     }
 
@@ -302,28 +319,39 @@ class _AddCardScreenState extends ConsumerState<AddCardScreen> {
                         label: '💬 ${s.phrase}',
                         selected: _selectedType == CardType.sentence,
                         onTap: () =>
-                            setState(() => _selectedType = CardType.sentence),
+                            setState(() {
+                              _selectedType = CardType.sentence;
+                              _validate = false;
+                            }),
                       ),
                       const SizedBox(width: 8),
                       _TypeChip(
                         label: '⚡ ${s.verb}',
                         selected: _selectedType == CardType.verb,
                         onTap: () =>
-                            setState(() => _selectedType = CardType.verb),
+                            setState(() {
+                              _selectedType = CardType.verb;
+                              _validate = false;
+                            }),
                       ),
                       const SizedBox(width: 8),
                       _TypeChip(
                         label: '📝 ${s.noun}',
                         selected: _selectedType == CardType.noun,
                         onTap: () =>
-                            setState(() => _selectedType = CardType.noun),
+                            setState(() {
+                              _selectedType = CardType.noun;
+                              _validate = false;
+                            }),
                       ),
                       const SizedBox(width: 8),
                       _TypeChip(
                         label: '🔗 ${s.preposition}',
                         selected: _selectedType == CardType.preposition,
-                        onTap: () => setState(
-                            () => _selectedType = CardType.preposition),
+                        onTap: () => setState(() {
+                            _selectedType = CardType.preposition;
+                            _validate = false;
+                        }),
                       ),
                     ],
                   ),
@@ -339,6 +367,7 @@ class _AddCardScreenState extends ConsumerState<AddCardScreen> {
                   decoration: InputDecoration(
                     labelText: s.inNative,
                     hintText: s.typeNativeHint,
+                    errorText: _validate && _back.text.trim().isEmpty ? s.fieldRequired : null,
                   ),
                   maxLines: 2,
                 ),
@@ -421,6 +450,7 @@ class _AddCardScreenState extends ConsumerState<AddCardScreen> {
             decoration: InputDecoration(
               labelText: s.inGerman,
               hintText: s.typePhraseHint,
+              errorText: _validate && _front.text.trim().isEmpty ? s.fieldRequired : null,
             ),
             textDirection: TextDirection.ltr,
             maxLines: 3,
@@ -434,6 +464,7 @@ class _AddCardScreenState extends ConsumerState<AddCardScreen> {
             decoration: InputDecoration(
               labelText: s.infinitiv,
               hintText: s.verbInfinitivHint,
+              errorText: _validate && _infinitiv.text.trim().isEmpty ? s.fieldRequired : null,
             ),
             textDirection: TextDirection.ltr,
           ),
@@ -657,6 +688,7 @@ class _AddCardScreenState extends ConsumerState<AddCardScreen> {
             decoration: InputDecoration(
               labelText: s.nounWord,
               hintText: s.nounWordHint,
+              errorText: _validate && _front.text.trim().isEmpty ? s.fieldRequired : null,
             ),
             textDirection: TextDirection.ltr,
           ),
@@ -694,6 +726,7 @@ class _AddCardScreenState extends ConsumerState<AddCardScreen> {
             decoration: InputDecoration(
               labelText: s.prepositionLabel,
               hintText: s.prepositionHint,
+              errorText: _validate && _front.text.trim().isEmpty ? s.fieldRequired : null,
             ),
             textDirection: TextDirection.ltr,
           ),

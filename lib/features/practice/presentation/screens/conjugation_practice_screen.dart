@@ -96,11 +96,29 @@ class _ConjugationPracticeScreenState
 
       final byTense = <String, Map<String, String>>{};
       for (final c in conjs) {
-        byTense.putIfAbsent(c.tense, () => {})[c.person] = c.form;
+        final person = c.person == 'er' ? 'er/sie/es' : (c.person == 'sie' ? 'sie/Sie' : c.person);
+        byTense.putIfAbsent(c.tense, () => {})[person] = c.form;
       }
       // Drill the core tenses that the seed populates.
-      for (final tense in const ['praesens', 'praeteritum']) {
-        final forms = byTense[tense];
+      for (final tense in const ['praesens', 'praeteritum', 'perfekt']) {
+        var forms = byTense[tense];
+        if (tense == 'perfekt' && (forms == null || forms.isEmpty)) {
+          final vd = await repo.getVerbDetails(verb.id!);
+          if (vd != null && vd.auxiliary != null && vd.stammformen != null) {
+            final stammParts = vd.stammformen!.split(RegExp(r'\s*–\s*|\s*\|\s*'));
+            final participle = stammParts.length >= 3 ? stammParts[2].trim() : '';
+            if (participle.isNotEmpty) {
+              final List<String> auxConjs = vd.auxiliary == 'sein'
+                  ? ['bin', 'bist', 'ist', 'sind', 'seid', 'sind']
+                  : ['habe', 'hast', 'hat', 'haben', 'habt', 'haben'];
+              final Map<String, String> generatedPerfekt = {};
+              for (int i = 0; i < 6; i++) {
+                generatedPerfekt[_persons[i]] = '${auxConjs[i]} $participle';
+              }
+              forms = generatedPerfekt;
+            }
+          }
+        }
         if (forms == null || forms.isEmpty) continue;
         tables.add(_ConjTable(card: verb, tense: tense, forms: forms));
       }
