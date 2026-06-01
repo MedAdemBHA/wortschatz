@@ -16,7 +16,9 @@ import 'practice_exercise.dart';
 /// exercise fetches a generous pool and **backfills** so the session reaches
 /// the requested size instead of silently truncating.
 class ClozeExercise extends PracticeExercise {
-  const ClozeExercise();
+  const ClozeExercise({CardRepository? repository}) : _repository = repository;
+
+  final CardRepository? _repository;
 
   @override
   ExerciseType get type => ExerciseType.cloze;
@@ -32,18 +34,18 @@ class ClozeExercise extends PracticeExercise {
 
   @override
   Future<List<PracticeQuestion>> generate(PracticeConfig? config) async {
-    final repo = CardRepository();
+    final repo = _repository ?? CardRepository();
     final target = config?.sessionSize ?? 20;
     final List<StudyCard> pool;
-    if (config != null) {
-      // Over-fetch so we can backfill past unusable cards.
-      pool = await repo.getSmartCards(
-        deckId: config.deckId,
-        limit: target * 4 < 60 ? 60 : target * 4,
-        masteredRatio: config.masteredRatio,
-        newRatio: config.newRatio,
-        type: config.cardTypeFilter,
-      );
+    if (config?.deckId != null) {
+      pool = (await repo.getByDeck(config!.deckId!))
+          .where((card) =>
+              config.cardTypeFilter == null ||
+              card.type == config.cardTypeFilter)
+          .toList();
+      pool.shuffle();
+    } else if (config != null) {
+      pool = await repo.getAllCards(type: config.cardTypeFilter);
     } else {
       pool = await repo.getAllCards();
     }
@@ -53,16 +55,17 @@ class ClozeExercise extends PracticeExercise {
       final front = card.front.trim();
       if (front.isEmpty) continue;
 
-      if (card.type == CardType.sentence || card.example == null || card.example!.trim().isEmpty) {
+      if (card.type == CardType.sentence ||
+          card.example == null ||
+          card.example!.trim().isEmpty) {
         // For sentences/phrases (or cards without a separate example sentence),
         // the front phrase itself is the target sentence we want to blank a word from.
         final blank = _selectBlankWord(front);
         if (blank.isEmpty) continue;
 
         // Strip brackets/braces from the display sentence
-        final displaySentence = front
-            .replaceAll('[$blank]', blank)
-            .replaceAll('{$blank}', blank);
+        final displaySentence =
+            front.replaceAll('[$blank]', blank).replaceAll('{$blank}', blank);
 
         final idx = displaySentence.toLowerCase().indexOf(blank.toLowerCase());
         if (idx == -1) continue;
@@ -115,22 +118,82 @@ class ClozeExercise extends PracticeExercise {
 
     // Remove punctuation and split into words
     final cleaned = sentence.replaceAll(RegExp(r'[.,!?;\(\)]'), '');
-    final words = cleaned.split(RegExp(r'\s+')).where((w) => w.isNotEmpty).toList();
+    final words =
+        cleaned.split(RegExp(r'\s+')).where((w) => w.isNotEmpty).toList();
     if (words.isEmpty) return '';
 
     // German stop words list
     const stopWords = {
-      'ich', 'du', 'er', 'sie', 'es', 'wir', 'ihr', 'ist', 'sind', 'bin', 'bist',
-      'war', 'und', 'der', 'die', 'das', 'ein', 'eine', 'einen', 'einem', 'einer',
-      'eines', 'in', 'im', 'an', 'am', 'zu', 'zur', 'zum', 'auf', 'mit', 'von',
-      'aus', 'bei', 'nach', 'für', 'um', 'über', 'unter', 'vor', 'neben', 'zwischen',
-      'dem', 'den', 'des', 'ihnen', 'mein', 'dein', 'sein', 'unser',
-      'euer', 'mich', 'dich', 'sich', 'uns', 'euch', 'ja', 'nein', 'wie', 'wo',
-      'was', 'wer', 'woher', 'warum', 'wann'
+      'ich',
+      'du',
+      'er',
+      'sie',
+      'es',
+      'wir',
+      'ihr',
+      'ist',
+      'sind',
+      'bin',
+      'bist',
+      'war',
+      'und',
+      'der',
+      'die',
+      'das',
+      'ein',
+      'eine',
+      'einen',
+      'einem',
+      'einer',
+      'eines',
+      'in',
+      'im',
+      'an',
+      'am',
+      'zu',
+      'zur',
+      'zum',
+      'auf',
+      'mit',
+      'von',
+      'aus',
+      'bei',
+      'nach',
+      'für',
+      'um',
+      'über',
+      'unter',
+      'vor',
+      'neben',
+      'zwischen',
+      'dem',
+      'den',
+      'des',
+      'ihnen',
+      'mein',
+      'dein',
+      'sein',
+      'unser',
+      'euer',
+      'mich',
+      'dich',
+      'sich',
+      'uns',
+      'euch',
+      'ja',
+      'nein',
+      'wie',
+      'wo',
+      'was',
+      'wer',
+      'woher',
+      'warum',
+      'wann'
     };
 
     // Filter out stop words
-    final candidates = words.where((w) => !stopWords.contains(w.toLowerCase())).toList();
+    final candidates =
+        words.where((w) => !stopWords.contains(w.toLowerCase())).toList();
 
     if (candidates.isNotEmpty) {
       // Return the longest candidate to make it an interesting word to guess

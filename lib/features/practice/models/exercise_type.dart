@@ -8,7 +8,8 @@ enum ExerciseType {
   flashcards,
   cloze,
   typing,
-  conjugation;
+  conjugation,
+  mixed;
 
   /// The route this interaction navigates to.
   String get route {
@@ -21,6 +22,8 @@ enum ExerciseType {
         return '/practice/typing';
       case ExerciseType.conjugation:
         return '/practice/conjugation';
+      case ExerciseType.mixed:
+        return '/practice/mixed';
     }
   }
 }

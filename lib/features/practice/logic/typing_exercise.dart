@@ -12,7 +12,9 @@ import 'practice_exercise.dart';
 /// Typing recall: show the German word/phrase, type the translation.
 /// Used by the Vocabulary content tile. Works for any card type.
 class TypingExercise extends PracticeExercise {
-  const TypingExercise();
+  const TypingExercise({CardRepository? repository}) : _repository = repository;
+
+  final CardRepository? _repository;
 
   @override
   ExerciseType get type => ExerciseType.typing;
@@ -32,7 +34,7 @@ class TypingExercise extends PracticeExercise {
 
   @override
   Future<List<PracticeQuestion>> generate(PracticeConfig? config) async {
-    final repo = CardRepository();
+    final repo = _repository ?? CardRepository();
     final List<StudyCard> cards;
     if (config != null) {
       cards = await repo.getSmartCards(
@@ -121,4 +123,3 @@ String _typeLabel(AppStrings s, CardType type) {
       return '🔗 ${s.preposition}';
   }
 }
-

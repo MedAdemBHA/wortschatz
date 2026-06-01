@@ -19,6 +19,7 @@ class StatsScreen extends ConsumerWidget {
     final daily = ref.watch(dailyReviewsProvider);
     final activity90 = ref.watch(dailyActivity90Provider);
     final difficult = ref.watch(difficultCardsProvider);
+    final hasNoCards = stats.asData?.value['total'] == 0;
 
     return Scaffold(
       appBar: AppBar(title: Text(s.stats)),
@@ -42,261 +43,275 @@ class StatsScreen extends ConsumerWidget {
             ),
             const SizedBox(height: 16),
             stats.when(
-              data: (st) => GridView.count(
-                crossAxisCount: 2,
-                shrinkWrap: true,
-                physics: const NeverScrollableScrollPhysics(),
-                crossAxisSpacing: 12,
-                mainAxisSpacing: 12,
-                childAspectRatio: 1.5,
-                children: [
-                  _BigStat(
-                    icon: '📚',
-                    value: '${st['total'] ?? 0}',
-                    label: s.totalCards,
-                    color: AppColors.primary,
-                  ),
-                  _BigStat(
-                    icon: '✅',
-                    value: st['total'] == 0
-                        ? '0%'
-                        : '${((st['mastered']! / st['total']!) * 100).round()}%',
-                    label: s.mastered,
-                    color: AppColors.success,
-                  ),
-                  streak.when(
-                    data: (count) => _BigStat(
-                      icon: '🔥',
-                      value: '$count',
-                      label: s.dayStreak,
-                      color: AppColors.warning,
+              data: (st) {
+                final total = st['total'] ?? 0;
+                if (total == 0) return _StatsEmptyState(strings: s);
+                final masteredValue = total < 5
+                    ? '${st['mastered'] ?? 0} / $total'
+                    : '${(((st['mastered'] ?? 0) / total) * 100).round()}%';
+                return GridView.count(
+                  crossAxisCount: 2,
+                  shrinkWrap: true,
+                  physics: const NeverScrollableScrollPhysics(),
+                  crossAxisSpacing: 12,
+                  mainAxisSpacing: 12,
+                  childAspectRatio: 1.5,
+                  children: [
+                    _BigStat(
+                      icon: '📚',
+                      value: '$total',
+                      label: s.totalCards,
+                      color: AppColors.primary,
                     ),
-                    loading: () => const _BigStatLoading(),
-                    error: (e, _) => const SizedBox(),
-                  ),
-                  _BigStat(
-                    icon: '📖',
-                    value: '${st['learning'] ?? 0}',
-                    label: s.learning,
-                    color: const Color(0xFF8B5CF6),
-                  ),
-                ],
-              ),
+                    _BigStat(
+                      icon: '✅',
+                      value: masteredValue,
+                      label: total < 5 ? '${s.mastered} / $total' : s.mastered,
+                      color: AppColors.success,
+                    ),
+                    streak.when(
+                      data: (count) => _BigStat(
+                        icon: '🔥',
+                        value: '$count',
+                        label: s.dayStreak,
+                        color: AppColors.warning,
+                      ),
+                      loading: () => const _BigStatLoading(),
+                      error: (e, _) => const SizedBox(),
+                    ),
+                    _BigStat(
+                      icon: '📖',
+                      value: '${st['learning'] ?? 0}',
+                      label: total < 5 ? '${s.learning} / $total' : s.learning,
+                      color: const Color(0xFF8B5CF6),
+                    ),
+                  ],
+                );
+              },
               loading: () => const Center(child: CircularProgressIndicator()),
               error: (e, _) => Text('${s.genericError}: $e'),
             ),
-            const SizedBox(height: 24),
+            if (!hasNoCards) ...[
+              const SizedBox(height: 24),
 
-            // ── Progress bars ───────────────────────────────
-            stats.when(
-              data: (st) {
-                final total = st['total'] ?? 0;
-                if (total == 0) return const SizedBox.shrink();
-                return Card(
-                  child: Padding(
-                    padding: const EdgeInsets.all(16),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          s.yourCards,
-                          style: const TextStyle(
-                              fontSize: 16, fontWeight: FontWeight.bold),
-                        ),
-                        const SizedBox(height: 16),
-                        _StatusBar(
-                          label: s.statusMastered,
-                          value: st['mastered'] ?? 0,
-                          total: total,
-                          color: AppColors.success,
-                        ),
-                        const SizedBox(height: 8),
-                        _StatusBar(
-                          label: s.statusLearning,
-                          value: st['learning'] ?? 0,
-                          total: total,
-                          color: AppColors.warning,
-                        ),
-                        const SizedBox(height: 8),
-                        _StatusBar(
-                          label: s.statusNew,
-                          value: st['new'] ?? 0,
-                          total: total,
-                          color: AppColors.primary,
-                        ),
-                      ],
-                    ),
-                  ),
-                );
-              },
-              loading: () => const SizedBox.shrink(),
-              error: (e, _) => const SizedBox.shrink(),
-            ),
-            const SizedBox(height: 24),
-
-            // ── Line chart ──────────────────────────────────
-            Text(
-              s.dailyReviewsLabel,
-              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-            ),
-            const SizedBox(height: 12),
-            Card(
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: SizedBox(
-                  height: 180,
-                  child: daily.when(
-                    data: (counts) {
-                      if (counts.every((c) => c == 0)) {
-                        return Center(
-                          child: Text(
-                            s.noActivityYet,
-                            style: TextStyle(
-                                color: Theme.of(context)
-                                    .colorScheme
-                                    .onSurfaceVariant),
+              // ── Progress bars ───────────────────────────────
+              stats.when(
+                data: (st) {
+                  final total = st['total'] ?? 0;
+                  if (total == 0) return const SizedBox.shrink();
+                  return Card(
+                    child: Padding(
+                      padding: const EdgeInsets.all(16),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            total < 5 ? '${s.yourCards} ($total)' : s.yourCards,
+                            style: const TextStyle(
+                                fontSize: 16, fontWeight: FontWeight.bold),
                           ),
-                        );
-                      }
-                      final maxVal = counts.reduce((a, b) => a > b ? a : b);
-                      return LineChart(LineChartData(
-                        gridData: FlGridData(
-                          show: true,
-                          drawVerticalLine: false,
-                          horizontalInterval:
-                              maxVal > 0 ? (maxVal / 4).ceilToDouble() : 1,
-                          getDrawingHorizontalLine: (v) => FlLine(
-                            color: Theme.of(context).dividerColor,
-                            strokeWidth: 1,
+                          const SizedBox(height: 16),
+                          _StatusBar(
+                            label: s.statusMastered,
+                            value: st['mastered'] ?? 0,
+                            total: total,
+                            color: AppColors.success,
+                            showPercent: total >= 5,
                           ),
-                        ),
-                        titlesData: FlTitlesData(
-                          leftTitles: AxisTitles(
-                            sideTitles: SideTitles(
-                              showTitles: true,
-                              reservedSize: 28,
-                              interval:
-                                  maxVal > 0 ? (maxVal / 4).ceilToDouble() : 1,
-                              getTitlesWidget: (v, _) => Text(
-                                '${v.toInt()}',
-                                style: TextStyle(
-                                    fontSize: 10,
-                                    color: Theme.of(context)
-                                        .colorScheme
-                                        .onSurfaceVariant),
-                              ),
-                            ),
+                          const SizedBox(height: 8),
+                          _StatusBar(
+                            label: s.statusLearning,
+                            value: st['learning'] ?? 0,
+                            total: total,
+                            color: AppColors.warning,
+                            showPercent: total >= 5,
                           ),
-                          rightTitles: const AxisTitles(
-                              sideTitles: SideTitles(showTitles: false)),
-                          topTitles: const AxisTitles(
-                              sideTitles: SideTitles(showTitles: false)),
-                          bottomTitles: const AxisTitles(
-                              sideTitles: SideTitles(showTitles: false)),
-                        ),
-                        borderData: FlBorderData(show: false),
-                        lineBarsData: [
-                          LineChartBarData(
-                            spots: counts
-                                .asMap()
-                                .entries
-                                .map((e) => FlSpot(
-                                    e.key.toDouble(), e.value.toDouble()))
-                                .toList(),
-                            isCurved: true,
+                          const SizedBox(height: 8),
+                          _StatusBar(
+                            label: s.statusNew,
+                            value: st['new'] ?? 0,
+                            total: total,
                             color: AppColors.primary,
-                            barWidth: 3,
-                            dotData: FlDotData(
-                              show: true,
-                              checkToShowDot: (spot, _) => spot.y > 0,
-                              getDotPainter: (spot, _, __, ___) =>
-                                  FlDotCirclePainter(
-                                radius: 4,
-                                color: AppColors.primary,
-                                strokeWidth: 2,
-                                strokeColor: Colors.white,
-                              ),
-                            ),
-                            belowBarData: BarAreaData(
-                              show: true,
-                              color: AppColors.primary.withOpacity(0.12),
-                            ),
+                            showPercent: total >= 5,
                           ),
                         ],
-                      ));
-                    },
+                      ),
+                    ),
+                  );
+                },
+                loading: () => const SizedBox.shrink(),
+                error: (e, _) => const SizedBox.shrink(),
+              ),
+              const SizedBox(height: 24),
+
+              // ── Line chart ──────────────────────────────────
+              Text(
+                s.dailyReviewsLabel,
+                style:
+                    const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+              ),
+              const SizedBox(height: 12),
+              Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: SizedBox(
+                    height: 180,
+                    child: daily.when(
+                      data: (counts) {
+                        if (counts.every((c) => c == 0)) {
+                          return Center(
+                            child: Text(
+                              s.noActivityYet,
+                              style: TextStyle(
+                                  color: Theme.of(context)
+                                      .colorScheme
+                                      .onSurfaceVariant),
+                            ),
+                          );
+                        }
+                        final maxVal = counts.reduce((a, b) => a > b ? a : b);
+                        return LineChart(LineChartData(
+                          gridData: FlGridData(
+                            show: true,
+                            drawVerticalLine: false,
+                            horizontalInterval:
+                                maxVal > 0 ? (maxVal / 4).ceilToDouble() : 1,
+                            getDrawingHorizontalLine: (v) => FlLine(
+                              color: Theme.of(context).dividerColor,
+                              strokeWidth: 1,
+                            ),
+                          ),
+                          titlesData: FlTitlesData(
+                            leftTitles: AxisTitles(
+                              sideTitles: SideTitles(
+                                showTitles: true,
+                                reservedSize: 28,
+                                interval: maxVal > 0
+                                    ? (maxVal / 4).ceilToDouble()
+                                    : 1,
+                                getTitlesWidget: (v, _) => Text(
+                                  '${v.toInt()}',
+                                  style: TextStyle(
+                                      fontSize: 10,
+                                      color: Theme.of(context)
+                                          .colorScheme
+                                          .onSurfaceVariant),
+                                ),
+                              ),
+                            ),
+                            rightTitles: const AxisTitles(
+                                sideTitles: SideTitles(showTitles: false)),
+                            topTitles: const AxisTitles(
+                                sideTitles: SideTitles(showTitles: false)),
+                            bottomTitles: const AxisTitles(
+                                sideTitles: SideTitles(showTitles: false)),
+                          ),
+                          borderData: FlBorderData(show: false),
+                          lineBarsData: [
+                            LineChartBarData(
+                              spots: counts
+                                  .asMap()
+                                  .entries
+                                  .map((e) => FlSpot(
+                                      e.key.toDouble(), e.value.toDouble()))
+                                  .toList(),
+                              isCurved: true,
+                              color: AppColors.primary,
+                              barWidth: 3,
+                              dotData: FlDotData(
+                                show: true,
+                                checkToShowDot: (spot, _) => spot.y > 0,
+                                getDotPainter: (spot, _, __, ___) =>
+                                    FlDotCirclePainter(
+                                  radius: 4,
+                                  color: AppColors.primary,
+                                  strokeWidth: 2,
+                                  strokeColor: Colors.white,
+                                ),
+                              ),
+                              belowBarData: BarAreaData(
+                                show: true,
+                                color: AppColors.primary.withOpacity(0.12),
+                              ),
+                            ),
+                          ],
+                        ));
+                      },
+                      loading: () =>
+                          const Center(child: CircularProgressIndicator()),
+                      error: (e, _) => Text(s.genericError),
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 24),
+
+              // ── Activity heatmap ────────────────────────────
+              Text(
+                s.activity,
+                style:
+                    const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+              ),
+              const SizedBox(height: 12),
+              Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: activity90.when(
+                    data: (counts) => _ActivityHeatmap(counts: counts),
                     loading: () =>
                         const Center(child: CircularProgressIndicator()),
                     error: (e, _) => Text(s.genericError),
                   ),
                 ),
               ),
-            ),
-            const SizedBox(height: 24),
+              const SizedBox(height: 24),
 
-            // ── Activity heatmap ────────────────────────────
-            Text(
-              s.activity,
-              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-            ),
-            const SizedBox(height: 12),
-            Card(
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: activity90.when(
-                  data: (counts) => _ActivityHeatmap(counts: counts),
-                  loading: () =>
-                      const Center(child: CircularProgressIndicator()),
-                  error: (e, _) => Text(s.genericError),
-                ),
+              // ── Difficult cards ─────────────────────────────
+              difficult.when(
+                data: (list) {
+                  if (list.isEmpty) return const SizedBox.shrink();
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Text(
+                            s.difficultCards,
+                            style: const TextStyle(
+                                fontSize: 16, fontWeight: FontWeight.bold),
+                          ),
+                          TextButton(
+                            onPressed: () => context.push('/review'),
+                            child: Text(s.reviewAllDifficult),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        s.difficultCardsSubtitle,
+                        style: TextStyle(
+                            color:
+                                Theme.of(context).colorScheme.onSurfaceVariant,
+                            fontSize: 13),
+                      ),
+                      const SizedBox(height: 12),
+                      ...list.map((item) => _DifficultCardTile(
+                            front: item['front'] as String,
+                            back: item['back'] as String,
+                            type: item['type'] as String,
+                            missCount: (item['miss_count'] as int?) ?? 0,
+                            missLabel: s.missedLabel,
+                          )),
+                    ],
+                  );
+                },
+                loading: () => const SizedBox.shrink(),
+                error: (e, _) => const SizedBox.shrink(),
               ),
-            ),
-            const SizedBox(height: 24),
-
-            // ── Difficult cards ─────────────────────────────
-            difficult.when(
-              data: (list) {
-                if (list.isEmpty) return const SizedBox.shrink();
-                return Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Text(
-                          s.difficultCards,
-                          style: const TextStyle(
-                              fontSize: 16, fontWeight: FontWeight.bold),
-                        ),
-                        TextButton(
-                          onPressed: () => context.push('/review'),
-                          child: Text(s.reviewAllDifficult),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      s.difficultCardsSubtitle,
-                      style: TextStyle(
-                          color: Theme.of(context).colorScheme.onSurfaceVariant,
-                          fontSize: 13),
-                    ),
-                    const SizedBox(height: 12),
-                    ...list.map((item) => _DifficultCardTile(
-                          front: item['front'] as String,
-                          back: item['back'] as String,
-                          type: item['type'] as String,
-                          missCount: (item['miss_count'] as int?) ?? 0,
-                          missLabel: s.missedLabel,
-                        )),
-                  ],
-                );
-              },
-              loading: () => const SizedBox.shrink(),
-              error: (e, _) => const SizedBox.shrink(),
-            ),
-            const SizedBox(height: 24),
-            _RecentSessionsSection(strings: s),
+              const SizedBox(height: 24),
+              _RecentSessionsSection(strings: s),
+            ],
             const SizedBox(height: 80),
           ],
         ),
@@ -306,6 +321,62 @@ class StatsScreen extends ConsumerWidget {
 }
 
 // ── Widgets ──────────────────────────────────────────────────────
+
+class _StatsEmptyState extends StatelessWidget {
+  final AppStrings strings;
+
+  const _StatsEmptyState({required this.strings});
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          children: [
+            const Text('📚', style: TextStyle(fontSize: 56)),
+            const SizedBox(height: 12),
+            Text(
+              strings.noCardsYet,
+              textAlign: TextAlign.center,
+              style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.bold,
+                  ),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              strings.noCardsSubtitle,
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
+            ),
+            const SizedBox(height: 18),
+            Row(
+              children: [
+                Expanded(
+                  child: ElevatedButton.icon(
+                    onPressed: () => context.go('/decks'),
+                    icon: const Icon(Icons.add),
+                    label: Text(strings.addPaper),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: OutlinedButton.icon(
+                    onPressed: () => context.go('/settings'),
+                    icon: const Icon(Icons.upload_file_rounded),
+                    label: Text(strings.importData),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
 
 class _ActivityHeatmap extends StatelessWidget {
   final List<int> counts;
@@ -441,7 +512,7 @@ class _DifficultCardTile extends StatelessWidget {
           ),
           child: Text(
             '$missCount $missLabel',
-            style: TextStyle(
+            style: const TextStyle(
               color: AppColors.error,
               fontSize: 11,
               fontWeight: FontWeight.bold,
@@ -518,12 +589,14 @@ class _StatusBar extends StatelessWidget {
   final int value;
   final int total;
   final Color color;
+  final bool showPercent;
 
   const _StatusBar({
     required this.label,
     required this.value,
     required this.total,
     required this.color,
+    this.showPercent = true,
   });
 
   @override
@@ -536,7 +609,7 @@ class _StatusBar extends StatelessWidget {
           children: [
             Text(label, style: const TextStyle(fontWeight: FontWeight.w600)),
             const Spacer(),
-            Text('$value (${(ratio * 100).toInt()}%)',
+            Text(showPercent ? '$value (${(ratio * 100).toInt()}%)' : '$value',
                 style: TextStyle(
                     color: Theme.of(context).colorScheme.onSurfaceVariant)),
           ],

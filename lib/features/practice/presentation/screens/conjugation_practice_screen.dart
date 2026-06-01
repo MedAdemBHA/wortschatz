@@ -45,6 +45,7 @@ class _ConjugationPracticeScreenState
   int _index = 0;
   bool _loading = true;
   bool _submitted = false;
+  bool _overrideApplied = false;
   int _score = 0;
   int? _sessionId;
   late final DateTime _startTime;
@@ -77,7 +78,7 @@ class _ConjugationPracticeScreenState
     if (cfg != null) {
       verbs = await repo.getSmartCards(
         deckId: cfg.deckId,
-        // Each verb yields up to 2 tables (Präsens + Präteritum); fetch enough
+        // Each verb can yield multiple tense tables; fetch enough
         // verbs to backfill toward the target table count.
         limit: target,
         masteredRatio: cfg.masteredRatio,
@@ -96,7 +97,9 @@ class _ConjugationPracticeScreenState
 
       final byTense = <String, Map<String, String>>{};
       for (final c in conjs) {
-        final person = c.person == 'er' ? 'er/sie/es' : (c.person == 'sie' ? 'sie/Sie' : c.person);
+        final person = c.person == 'er'
+            ? 'er/sie/es'
+            : (c.person == 'sie' ? 'sie/Sie' : c.person);
         byTense.putIfAbsent(c.tense, () => {})[person] = c.form;
       }
       // Drill the core tenses that the seed populates.
@@ -105,8 +108,10 @@ class _ConjugationPracticeScreenState
         if (tense == 'perfekt' && (forms == null || forms.isEmpty)) {
           final vd = await repo.getVerbDetails(verb.id!);
           if (vd != null && vd.auxiliary != null && vd.stammformen != null) {
-            final stammParts = vd.stammformen!.split(RegExp(r'\s*–\s*|\s*\|\s*'));
-            final participle = stammParts.length >= 3 ? stammParts[2].trim() : '';
+            final stammParts =
+                vd.stammformen!.split(RegExp(r'\s*–\s*|\s*\|\s*'));
+            final participle =
+                stammParts.length >= 3 ? stammParts[2].trim() : '';
             if (participle.isNotEmpty) {
               final List<String> auxConjs = vd.auxiliary == 'sein'
                   ? ['bin', 'bist', 'ist', 'sind', 'seid', 'sind']
@@ -124,8 +129,7 @@ class _ConjugationPracticeScreenState
       }
     }
 
-    tables.shuffle();
-    final selected = tables.take(target).toList();
+    final selected = _selectBalancedTenses(tables, target);
     if (!mounted) return;
     final sessionId = await ReviewRepository().startSession();
     if (!mounted) return;
@@ -153,6 +157,39 @@ class _ConjugationPracticeScreenState
       default:
         return tense;
     }
+  }
+
+  List<_ConjTable> _selectBalancedTenses(List<_ConjTable> tables, int target) {
+    final byTense = <String, List<_ConjTable>>{};
+    for (final table in tables) {
+      byTense.putIfAbsent(table.tense, () => []).add(table);
+    }
+    for (final tenseTables in byTense.values) {
+      tenseTables.shuffle();
+    }
+
+    const coreTenses = ['praesens', 'praeteritum', 'perfekt'];
+    final selected = <_ConjTable>[];
+    while (selected.length < target) {
+      var added = false;
+      for (final tense in coreTenses) {
+        final tenseTables = byTense[tense];
+        if (tenseTables == null || tenseTables.isEmpty) continue;
+        selected.add(tenseTables.removeLast());
+        added = true;
+        if (selected.length >= target) break;
+      }
+      if (!added) break;
+    }
+
+    if (selected.length < target) {
+      final remaining = [
+        for (final tenseTables in byTense.values) ...tenseTables,
+      ]..shuffle();
+      selected.addAll(remaining.take(target - selected.length));
+    }
+    selected.shuffle();
+    return selected;
   }
 
   /// Persons that actually have an expected form for the current table.
@@ -189,10 +226,14 @@ class _ConjugationPracticeScreenState
   void _overrideCorrect() {
     final table = _tables[_index];
     if (_allCorrect(table)) return; // already counted
+    if (_overrideApplied) return;
     if (table.card.id != null) {
       ReviewRepository().updateLastLogToCorrect(table.card.id!);
     }
-    setState(() => _score++);
+    setState(() {
+      _overrideApplied = true;
+      _score++;
+    });
   }
 
   void _next() {
@@ -203,6 +244,7 @@ class _ConjugationPracticeScreenState
     setState(() {
       _index++;
       _submitted = false;
+      _overrideApplied = false;
     });
     for (final c in _controllers.values) {
       c.clear();
@@ -231,6 +273,7 @@ class _ConjugationPracticeScreenState
           _index = 0;
           _score = 0;
           _submitted = false;
+          _overrideApplied = false;
           _tables.shuffle();
         });
         for (final c in _controllers.values) {
@@ -356,7 +399,6 @@ class _ConjugationPracticeScreenState
                             ),
                           ),
                         ),
-
                         const SizedBox(height: 8),
                         Container(
                           padding: const EdgeInsets.symmetric(
@@ -378,8 +420,9 @@ class _ConjugationPracticeScreenState
                           Text(
                             '${_correctCount(table)} / ${persons.length}',
                             style: TextStyle(
-                                color:
-                                    Theme.of(context).colorScheme.onSurfaceVariant,
+                                color: Theme.of(context)
+                                    .colorScheme
+                                    .onSurfaceVariant,
                                 fontWeight: FontWeight.bold),
                           ),
                         ],
@@ -405,7 +448,7 @@ class _ConjugationPracticeScreenState
                   20, 0, 20, MediaQuery.of(context).padding.bottom + 12),
               child: Column(
                 children: [
-                  if (_submitted && !_allCorrect(table))
+                  if (_submitted && !_allCorrect(table) && !_overrideApplied)
                     Align(
                       alignment: AlignmentDirectional.centerEnd,
                       child: TextButton.icon(
@@ -421,13 +464,10 @@ class _ConjugationPracticeScreenState
                     height: 54,
                     child: ElevatedButton(
                       onPressed: _submitted ? _next : _submit,
-                      style: ElevatedButton.styleFrom(
-                          backgroundColor: _accent),
+                      style: ElevatedButton.styleFrom(backgroundColor: _accent),
                       child: Text(
                         _submitted
-                            ? (_index + 1 >= _tables.length
-                                ? s.finish
-                                : s.next)
+                            ? (_index + 1 >= _tables.length ? s.finish : s.next)
                             : s.confirm,
                         style: const TextStyle(fontSize: 16),
                       ),

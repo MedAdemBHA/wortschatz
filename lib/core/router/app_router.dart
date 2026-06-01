@@ -9,6 +9,7 @@ import '../../features/practice/models/practice_config.dart';
 import '../../features/practice/presentation/screens/practice_screen.dart';
 import '../../features/practice/presentation/screens/practice_session_screen.dart';
 import '../../features/practice/presentation/screens/conjugation_practice_screen.dart';
+import '../../features/practice/presentation/screens/mixed_practice_session_screen.dart';
 import '../../features/practice/logic/typing_exercise.dart';
 import '../../features/practice/logic/cloze_exercise.dart';
 import '../../features/statistics/presentation/screens/stats_screen.dart';
@@ -115,6 +116,12 @@ GoRouter buildRouter({String initialLocation = '/splash'}) => GoRouter(
         GoRoute(
           path: '/practice/conjugation',
           builder: (context, state) => ConjugationPracticeScreen(
+            config: state.extra as PracticeConfig?,
+          ),
+        ),
+        GoRoute(
+          path: '/practice/mixed',
+          builder: (context, state) => MixedPracticeSessionScreen(
             config: state.extra as PracticeConfig?,
           ),
         ),

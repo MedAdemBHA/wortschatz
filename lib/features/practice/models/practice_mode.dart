@@ -24,7 +24,7 @@ enum PracticeMode {
   ),
   mixed(
     null,
-    [ExerciseType.flashcards],
+    [ExerciseType.mixed],
     '🔀',
   );
 
@@ -73,6 +73,8 @@ enum PracticeMode {
         return s.practiceTyping;
       case ExerciseType.conjugation:
         return s.conjugations;
+      case ExerciseType.mixed:
+        return s.practiceMixedReview;
     }
   }
 
@@ -86,6 +88,8 @@ enum PracticeMode {
         return '⌨️';
       case ExerciseType.conjugation:
         return '⚡';
+      case ExerciseType.mixed:
+        return '🔀';
     }
   }
 }
