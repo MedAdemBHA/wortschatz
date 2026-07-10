@@ -21,6 +21,8 @@ class DataService {
     final nounDetails = await db.query('noun_details');
     final prepDetails = await db.query('preposition_details');
     final reviews = await db.query('reviews');
+    final tags = await db.query('tags');
+    final cardTags = await db.query('card_tags');
 
     final payload = jsonEncode({
       'version': 1,
@@ -32,6 +34,8 @@ class DataService {
       'noun_details': nounDetails,
       'preposition_details': prepDetails,
       'reviews': reviews,
+      'tags': tags,
+      'card_tags': cardTags,
     });
 
     final dir = await getApplicationDocumentsDirectory();
@@ -57,6 +61,8 @@ class DataService {
       await txn.execute('PRAGMA foreign_keys = OFF');
       for (final t in [
         'reviews',
+        'card_tags',
+        'tags',
         'verb_conjugations',
         'verb_details',
         'noun_details',
@@ -97,6 +103,16 @@ class DataService {
       for (final row
           in (data['reviews'] as List? ?? []).cast<Map<String, dynamic>>()) {
         await txn.insert('reviews', row,
+            conflictAlgorithm: ConflictAlgorithm.replace);
+      }
+      for (final row
+          in (data['tags'] as List? ?? []).cast<Map<String, dynamic>>()) {
+        await txn.insert('tags', row,
+            conflictAlgorithm: ConflictAlgorithm.replace);
+      }
+      for (final row
+          in (data['card_tags'] as List? ?? []).cast<Map<String, dynamic>>()) {
+        await txn.insert('card_tags', row,
             conflictAlgorithm: ConflictAlgorithm.replace);
       }
       await txn.execute('PRAGMA foreign_keys = ON');

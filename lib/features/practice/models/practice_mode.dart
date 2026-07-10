@@ -9,17 +9,17 @@ import 'exercise_type.dart';
 enum PracticeMode {
   phrases(
     CardType.sentence,
-    [ExerciseType.flashcards, ExerciseType.cloze],
+    [ExerciseType.flashcards, ExerciseType.cloze, ExerciseType.speaking],
     '💬',
   ),
   verbs(
     CardType.verb,
-    [ExerciseType.conjugation],
+    [ExerciseType.conjugation, ExerciseType.stammformen, ExerciseType.speaking],
     '⚡',
   ),
   vocabulary(
     CardType.noun,
-    [ExerciseType.typing],
+    [ExerciseType.typing, ExerciseType.speaking, ExerciseType.gender],
     '📝',
   ),
   mixed(
@@ -73,6 +73,12 @@ enum PracticeMode {
         return s.practiceTyping;
       case ExerciseType.conjugation:
         return s.conjugations;
+      case ExerciseType.stammformen:
+        return s.stammformen;
+      case ExerciseType.speaking:
+        return s.practiceSpeaking;
+      case ExerciseType.gender:
+        return s.practiceGenders;
     }
   }
 
@@ -86,6 +92,12 @@ enum PracticeMode {
         return '⌨️';
       case ExerciseType.conjugation:
         return '⚡';
+      case ExerciseType.stammformen:
+        return '📜';
+      case ExerciseType.speaking:
+        return '🎤';
+      case ExerciseType.gender:
+        return '🅰️';
     }
   }
 }

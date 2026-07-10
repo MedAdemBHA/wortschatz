@@ -300,6 +300,25 @@ abstract class AppStrings {
   String get backupReminderTitle;
   String get backupReminderBody;
 
+  // ===== Direction / cram / stammformen drill =====
+  String get direction;
+  String get directionNormal;
+  String get directionReverse;
+  String get cramMode;
+  String get cramModeDesc;
+  String get listen;
+
+  // ===== Speaking practice =====
+  String get practiceSpeaking;
+  String get repeatWord;
+  String get doYourBest;
+  String get reveal;
+  String get micUnavailable;
+
+  // ===== Gender practice =====
+  String get practiceGenders;
+  String get whichArticle;
+
   // ===== Motivational =====
   List<String> get motivationalQuotes;
 }
@@ -802,6 +821,33 @@ class _DerjaStrings implements AppStrings {
   String get backupReminderBody => 'صدّر نسخة من بطاقاتك باش ما تضيعش.';
 
   @override
+  String get direction => 'الاتجاه';
+  @override
+  String get directionNormal => 'ألماني ← ترجمة';
+  @override
+  String get directionReverse => 'ترجمة ← ألماني';
+  @override
+  String get cramMode => 'مراجعة حرة';
+  @override
+  String get cramModeDesc => 'التقييمات ما تبدلش جدولة المراجعة';
+  @override
+  String get listen => 'إسمع';
+  @override
+  String get practiceSpeaking => 'نطق وترديد';
+  @override
+  String get repeatWord => 'عاود الكلمة';
+  @override
+  String get doYourBest => 'جرّب على روحك!';
+  @override
+  String get reveal => 'كشف الإجابة';
+  @override
+  String get micUnavailable => 'التعرّف على الصوت ما يخدمش في جهازك';
+  @override
+  String get practiceGenders => 'der / die / das';
+  @override
+  String get whichArticle => 'شنية أداة التعريف الصحيحة؟';
+
+  @override
   List<String> get motivationalQuotes => [
         'كل يوم كلمة جديدة، أحسن من قاعد',
         'الألماني صعيب بس مش مستحيل',
@@ -1105,6 +1151,33 @@ class _ArabicStrings extends _DerjaStrings {
   String get presetRevisionDesc => '١٠٪ جديدة + ٣٥٪ متقنة';
   @override
   String get presetMasteredDesc => '٠٪ جديدة + ٧٠٪ متقنة';
+
+  @override
+  String get direction => 'الاتجاه';
+  @override
+  String get directionNormal => 'من الألمانية إلى الترجمة';
+  @override
+  String get directionReverse => 'من الترجمة إلى الألمانية';
+  @override
+  String get cramMode => 'مراجعة حرة';
+  @override
+  String get cramModeDesc => 'التقييمات لا تؤثر على جدولة المراجعة';
+  @override
+  String get listen => 'استمع';
+  @override
+  String get practiceSpeaking => 'نطق وترديد';
+  @override
+  String get repeatWord => 'ردّد الكلمة';
+  @override
+  String get doYourBest => 'ابذل جهدك!';
+  @override
+  String get reveal => 'إظهار الإجابة';
+  @override
+  String get micUnavailable => 'التعرّف على الكلام غير متاح على هذا الجهاز';
+  @override
+  String get practiceGenders => 'der / die / das';
+  @override
+  String get whichArticle => 'ما أداة التعريف الصحيحة؟';
 
   @override
   List<String> get motivationalQuotes => [
@@ -1618,6 +1691,33 @@ class _EnglishStrings implements AppStrings {
       'Export a copy of your cards so you never lose them.';
 
   @override
+  String get direction => 'Direction';
+  @override
+  String get directionNormal => 'German → translation';
+  @override
+  String get directionReverse => 'Translation → German';
+  @override
+  String get cramMode => 'Free review';
+  @override
+  String get cramModeDesc => 'Ratings don\'t affect scheduling';
+  @override
+  String get listen => 'Listen';
+  @override
+  String get practiceSpeaking => 'Speaking';
+  @override
+  String get repeatWord => 'Repeat the word';
+  @override
+  String get doYourBest => 'Do your best!';
+  @override
+  String get reveal => 'Reveal';
+  @override
+  String get micUnavailable => 'Speech recognition is not available on this device';
+  @override
+  String get practiceGenders => 'Genders';
+  @override
+  String get whichArticle => 'What is the correct definite article?';
+
+  @override
   List<String> get motivationalQuotes => [
         'One new word a day beats staying still',
         'German is hard but not impossible',
@@ -2129,6 +2229,33 @@ class _DeutschStrings implements AppStrings {
   @override
   String get backupReminderBody =>
       'Exportiere eine Kopie deiner Karten, damit nichts verloren geht.';
+
+  @override
+  String get direction => 'Richtung';
+  @override
+  String get directionNormal => 'Deutsch → Übersetzung';
+  @override
+  String get directionReverse => 'Übersetzung → Deutsch';
+  @override
+  String get cramMode => 'Freies Üben';
+  @override
+  String get cramModeDesc => 'Bewertungen ändern den Lernplan nicht';
+  @override
+  String get listen => 'Anhören';
+  @override
+  String get practiceSpeaking => 'Sprechen';
+  @override
+  String get repeatWord => 'Sprich das Wort nach';
+  @override
+  String get doYourBest => 'Gib dein Bestes!';
+  @override
+  String get reveal => 'Aufdecken';
+  @override
+  String get micUnavailable => 'Spracherkennung ist auf diesem Gerät nicht verfügbar';
+  @override
+  String get practiceGenders => 'Artikel';
+  @override
+  String get whichArticle => 'Wie lautet der richtige Artikel?';
 
   @override
   List<String> get motivationalQuotes => [

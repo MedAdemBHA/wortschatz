@@ -28,9 +28,10 @@ class SrsAlgorithm {
     String newStatus;
 
     if (rating == again) {
-      // Forgot — reset
+      // Forgot — reset. Interval 0 keeps the card due today, so it comes
+      // back in the very next session instead of tomorrow.
       newReps = 0;
-      newInterval = 1;
+      newInterval = 0;
       newEase = (easeFactor - 0.2).clamp(minEaseFactor, 3.0);
       newStatus = 'learning';
     } else {
@@ -94,7 +95,7 @@ class SrsAlgorithm {
     required int repetitions,
   }) {
     return {
-      again: nextDueLabel(1),
+      again: nextDueLabel(0),
       hard: nextDueLabel(calculate(
         easeFactor: easeFactor,
         interval: interval,

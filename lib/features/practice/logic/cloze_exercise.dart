@@ -103,7 +103,7 @@ class ClozeExercise extends PracticeExercise {
   }
 
   String _selectBlankWord(String sentence) {
-    // Check brackets first
+    // An explicitly bracketed word always wins: "Der Kuchen [bäckt] seit..."
     final bracketMatch = RegExp(r'\[([^\]\s]+)\]').firstMatch(sentence);
     if (bracketMatch != null) {
       return bracketMatch.group(1)!;
@@ -113,30 +113,80 @@ class ClozeExercise extends PracticeExercise {
       return curlyMatch.group(1)!;
     }
 
+    final isQuestionOrCommand =
+        sentence.trimRight().endsWith('?') || sentence.trimRight().endsWith('!');
+
     // Remove punctuation and split into words
     final cleaned = sentence.replaceAll(RegExp(r'[.,!?;\(\)]'), '');
-    final words = cleaned.split(RegExp(r'\s+')).where((w) => w.isNotEmpty).toList();
+    final words =
+        cleaned.split(RegExp(r'\s+')).where((w) => w.isNotEmpty).toList();
     if (words.isEmpty) return '';
 
-    // German stop words list
+    // German stop words: pronouns, articles, prepositions, particles, plus
+    // auxiliaries and modals (blanking "hat" in a Perfekt sentence teaches
+    // nothing).
     const stopWords = {
-      'ich', 'du', 'er', 'sie', 'es', 'wir', 'ihr', 'ist', 'sind', 'bin', 'bist',
-      'war', 'und', 'der', 'die', 'das', 'ein', 'eine', 'einen', 'einem', 'einer',
-      'eines', 'in', 'im', 'an', 'am', 'zu', 'zur', 'zum', 'auf', 'mit', 'von',
-      'aus', 'bei', 'nach', 'für', 'um', 'über', 'unter', 'vor', 'neben', 'zwischen',
-      'dem', 'den', 'des', 'ihnen', 'mein', 'dein', 'sein', 'unser',
-      'euer', 'mich', 'dich', 'sich', 'uns', 'euch', 'ja', 'nein', 'wie', 'wo',
-      'was', 'wer', 'woher', 'warum', 'wann'
+      'ich', 'du', 'er', 'sie', 'es', 'wir', 'ihr', 'und', 'der', 'die',
+      'das', 'ein', 'eine', 'einen', 'einem', 'einer', 'eines', 'in', 'im',
+      'an', 'am', 'zu', 'zur', 'zum', 'auf', 'mit', 'von', 'aus', 'bei',
+      'nach', 'für', 'um', 'über', 'unter', 'vor', 'neben', 'zwischen',
+      'seit', 'ohne', 'gegen', 'durch', 'bis', 'beim', 'vom', 'ins',
+      'wegen', 'trotz', 'während',
+      'dem', 'den', 'des', 'ihnen', 'unser', 'euer',
+      'mein', 'meine', 'meinen', 'meinem', 'meiner',
+      'dein', 'deine', 'deinen', 'deinem', 'deiner',
+      'sein', 'seine', 'seinen', 'seinem', 'seiner',
+      'ihre', 'ihren', 'ihrem', 'ihrer',
+      'mich', 'dich', 'sich', 'uns', 'euch', 'ja', 'nein', 'wie', 'wo',
+      'was', 'wer', 'woher', 'warum', 'wann', 'denn', 'doch', 'noch',
+      'nicht', 'auch', 'nur', 'schon', 'aber', 'oder', 'dass', 'weil',
+      'wenn', 'als',
+      // Auxiliaries + modals
+      'bin', 'bist', 'ist', 'sind', 'seid', 'war', 'warst', 'waren', 'wart',
+      'habe', 'hast', 'hat', 'haben', 'habt', 'hatte', 'hattest', 'hatten',
+      'hattet', 'werde', 'wirst', 'wird', 'werden', 'werdet', 'wurde',
+      'wurden', 'kann', 'kannst', 'können', 'könnt', 'konnte', 'konnten',
+      'muss', 'musst', 'müssen', 'müsst', 'musste', 'mussten', 'will',
+      'willst', 'wollen', 'wollt', 'wollte', 'wollten', 'soll', 'sollst',
+      'sollen', 'sollt', 'sollte', 'sollten', 'darf', 'darfst', 'dürfen',
+      'dürft', 'durfte', 'durften', 'mag', 'magst', 'mögen', 'mögt',
+      'möchte', 'möchtest', 'möchten',
     };
 
-    // Filter out stop words
-    final candidates = words.where((w) => !stopWords.contains(w.toLowerCase())).toList();
+    // Score every non-stopword. German morphology makes the interesting word
+    // — usually the content verb — easy to spot without real parsing: nouns
+    // are capitalized, the finite verb follows the subject noun phrase, and
+    // participles look like "ge...en/t" / "...iert" and sit at the end.
+    String? best;
+    var bestScore = -1;
+    for (var i = 0; i < words.length; i++) {
+      final word = words[i];
+      final lower = word.toLowerCase();
+      if (stopWords.contains(lower)) continue;
+      if (word.length < 3) continue;
 
-    if (candidates.isNotEmpty) {
-      // Return the longest candidate to make it an interesting word to guess
-      candidates.sort((a, b) => b.length.compareTo(a.length));
-      return candidates.first;
+      var score = 0;
+      if (word[0] == lower[0]) score += 3; // lowercase → verb/adj, not a noun
+      if (i > 0) {
+        final prev = words[i - 1];
+        final prevIsNoun = prev[0] != prev.toLowerCase()[0] &&
+            !stopWords.contains(prev.toLowerCase());
+        if (prevIsNoun) score += 2; // right after the subject noun
+      } else if (isQuestionOrCommand) {
+        score += 2; // verb-first position
+      }
+      final looksLikeParticiple = (lower.startsWith('ge') &&
+              (lower.endsWith('en') || lower.endsWith('t'))) ||
+          lower.endsWith('iert');
+      if (looksLikeParticiple && i >= words.length - 2) score += 3;
+
+      if (score > bestScore ||
+          (score == bestScore && word.length > (best?.length ?? 0))) {
+        bestScore = score;
+        best = word;
+      }
     }
+    if (best != null) return best;
 
     // Fallback to the longest word in the sentence
     words.sort((a, b) => b.length.compareTo(a.length));

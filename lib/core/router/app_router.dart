@@ -9,6 +9,9 @@ import '../../features/practice/models/practice_config.dart';
 import '../../features/practice/presentation/screens/practice_screen.dart';
 import '../../features/practice/presentation/screens/practice_session_screen.dart';
 import '../../features/practice/presentation/screens/conjugation_practice_screen.dart';
+import '../../features/practice/presentation/screens/stammformen_practice_screen.dart';
+import '../../features/practice/presentation/screens/speaking_practice_screen.dart';
+import '../../features/practice/presentation/screens/gender_practice_screen.dart';
 import '../../features/practice/logic/typing_exercise.dart';
 import '../../features/practice/logic/cloze_exercise.dart';
 import '../../features/statistics/presentation/screens/stats_screen.dart';
@@ -100,10 +103,13 @@ GoRouter buildRouter({String initialLocation = '/splash'}) => GoRouter(
         ),
         GoRoute(
           path: '/practice/typing',
-          builder: (context, state) => PracticeSessionScreen(
-            exercise: const TypingExercise(),
-            config: state.extra as PracticeConfig?,
-          ),
+          builder: (context, state) {
+            final config = state.extra as PracticeConfig?;
+            return PracticeSessionScreen(
+              exercise: TypingExercise(reverse: config?.reverse ?? false),
+              config: config,
+            );
+          },
         ),
         GoRoute(
           path: '/practice/cloze',
@@ -115,6 +121,24 @@ GoRouter buildRouter({String initialLocation = '/splash'}) => GoRouter(
         GoRoute(
           path: '/practice/conjugation',
           builder: (context, state) => ConjugationPracticeScreen(
+            config: state.extra as PracticeConfig?,
+          ),
+        ),
+        GoRoute(
+          path: '/practice/stammformen',
+          builder: (context, state) => StammformenPracticeScreen(
+            config: state.extra as PracticeConfig?,
+          ),
+        ),
+        GoRoute(
+          path: '/practice/speaking',
+          builder: (context, state) => SpeakingPracticeScreen(
+            config: state.extra as PracticeConfig?,
+          ),
+        ),
+        GoRoute(
+          path: '/practice/gender',
+          builder: (context, state) => GenderPracticeScreen(
             config: state.extra as PracticeConfig?,
           ),
         ),

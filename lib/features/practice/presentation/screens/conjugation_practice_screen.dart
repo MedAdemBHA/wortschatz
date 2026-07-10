@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../../core/constants/app_strings.dart';
+import '../../../../core/utils/verb_forms.dart';
 import '../../../../shared/models/card.dart';
 import '../../../cards/data/card_repository.dart';
 import '../../../review/data/review_repository.dart';
@@ -11,7 +12,7 @@ import '../widgets/practice_result_dialog.dart';
 const _accent = Color(0xFF8B5CF6);
 
 /// Canonical person order (matches the seed + add-card screen).
-const _persons = ['ich', 'du', 'er/sie/es', 'wir', 'ihr', 'sie/Sie'];
+const _persons = conjugationPersons;
 
 /// One conjugation table to fill: a verb in a single tense, with the expected
 /// form for each person.
@@ -104,19 +105,13 @@ class _ConjugationPracticeScreenState
         var forms = byTense[tense];
         if (tense == 'perfekt' && (forms == null || forms.isEmpty)) {
           final vd = await repo.getVerbDetails(verb.id!);
-          if (vd != null && vd.auxiliary != null && vd.stammformen != null) {
-            final stammParts = vd.stammformen!.split(RegExp(r'\s*–\s*|\s*\|\s*'));
-            final participle = stammParts.length >= 3 ? stammParts[2].trim() : '';
-            if (participle.isNotEmpty) {
-              final List<String> auxConjs = vd.auxiliary == 'sein'
-                  ? ['bin', 'bist', 'ist', 'sind', 'seid', 'sind']
-                  : ['habe', 'hast', 'hat', 'haben', 'habt', 'haben'];
-              final Map<String, String> generatedPerfekt = {};
-              for (int i = 0; i < 6; i++) {
-                generatedPerfekt[_persons[i]] = '${auxConjs[i]} $participle';
-              }
-              forms = generatedPerfekt;
-            }
+          if (vd != null) {
+            forms = buildPerfektForms(
+              infinitiv: vd.infinitiv,
+              verbType: vd.verbType,
+              auxiliary: vd.auxiliary,
+              stammformen: vd.stammformen,
+            );
           }
         }
         if (forms == null || forms.isEmpty) continue;

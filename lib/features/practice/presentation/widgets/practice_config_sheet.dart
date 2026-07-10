@@ -147,6 +147,35 @@ class _PracticeConfigSheetState extends State<PracticeConfigSheet> {
                     const SizedBox(height: 24),
                   ],
 
+                  // ── Direction (recognition vs production) ──────
+                  // Only for exercises where the answer side can be swapped.
+                  if (_interaction == ExerciseType.flashcards ||
+                      _interaction == ExerciseType.typing) ...[
+                    _SectionLabel(s.direction),
+                    const SizedBox(height: 10),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        _DeckChip(
+                          label: s.directionNormal,
+                          selected: !_config.reverse,
+                          onTap: () => setState(
+                            () => _config = _config.copyWith(reverse: false),
+                          ),
+                        ),
+                        _DeckChip(
+                          label: s.directionReverse,
+                          selected: _config.reverse,
+                          onTap: () => setState(
+                            () => _config = _config.copyWith(reverse: true),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 24),
+                  ],
+
                   // ── Deck selector ──────────────────────────────
                   _SectionLabel(s.papers),
                   const SizedBox(height: 10),

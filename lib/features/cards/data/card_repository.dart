@@ -14,11 +14,16 @@ class CardRepository {
     List<VerbConjugation>? conjugations,
     NounDetails? nounDetails,
     PrepositionDetails? prepositionDetails,
+    List<String>? tags,
   }) async {
     final db = await _db;
     return await db.transaction((txn) async {
       final cardId = await txn.insert('cards', card.toMap());
       final now = DateTime.now().millisecondsSinceEpoch;
+
+      if (tags != null) {
+        await _saveTags(txn, cardId, tags);
+      }
 
       // Create initial review record (due immediately)
       await txn.insert('reviews', {
@@ -136,6 +141,43 @@ class CardRepository {
         lastReviewed: m['last_reviewed'] as int?,
         status: m['status'] as String,
       );
+      return card.copyWith(review: review);
+    }).toList();
+  }
+
+  /// Cards for a deck review session, available anytime regardless of due
+  /// dates. Verbs are excluded — they have their own conjugation practice.
+  /// Due cards come first so the SRS backlog is always covered.
+  Future<List<StudyCard>> getDeckReviewCards(int deckId,
+      {int limit = 100}) async {
+    final db = await _db;
+    final now = DateTime.now().millisecondsSinceEpoch;
+
+    final result = await db.rawQuery('''
+      SELECT c.*, r.ease_factor, r.interval, r.repetitions, r.due_date,
+             r.last_reviewed, r.status
+      FROM cards c
+      LEFT JOIN reviews r ON r.card_id = c.id
+      WHERE c.deck_id = ? AND c.type != ?
+      ORDER BY (r.due_date IS NOT NULL AND r.due_date <= ?) DESC,
+               r.due_date ASC
+      LIMIT ?
+    ''', [deckId, CardType.verb.toDb(), now, limit]);
+
+    return result.map((m) {
+      final card = StudyCard.fromMap(m);
+      ReviewData? review;
+      if (m['due_date'] != null) {
+        review = ReviewData(
+          cardId: card.id!,
+          easeFactor: (m['ease_factor'] as num?)?.toDouble() ?? 2.5,
+          interval: (m['interval'] as int?) ?? 0,
+          repetitions: (m['repetitions'] as int?) ?? 0,
+          dueDate: m['due_date'] as int,
+          lastReviewed: m['last_reviewed'] as int?,
+          status: (m['status'] as String?) ?? 'new',
+        );
+      }
       return card.copyWith(review: review);
     }).toList();
   }
@@ -338,6 +380,37 @@ class CardRepository {
     return result.map((m) => VerbConjugation.fromMap(m)).toList();
   }
 
+  /// Replace a card's tag set, creating tag rows as needed.
+  Future<void> _saveTags(
+      Transaction txn, int cardId, List<String> tags) async {
+    await txn.delete('card_tags', where: 'card_id = ?', whereArgs: [cardId]);
+    for (final tag in tags) {
+      final name = tag.trim();
+      if (name.isEmpty) continue;
+      final existing =
+          await txn.query('tags', where: 'name = ?', whereArgs: [name]);
+      final tagId = existing.isNotEmpty
+          ? existing.first['id'] as int
+          : await txn.insert('tags', {'name': name});
+      await txn.insert(
+        'card_tags',
+        {'card_id': cardId, 'tag_id': tagId},
+        conflictAlgorithm: ConflictAlgorithm.ignore,
+      );
+    }
+  }
+
+  Future<List<String>> getTagsForCard(int cardId) async {
+    final db = await _db;
+    final rows = await db.rawQuery('''
+      SELECT t.name FROM tags t
+      INNER JOIN card_tags ct ON ct.tag_id = t.id
+      WHERE ct.card_id = ?
+      ORDER BY t.name
+    ''', [cardId]);
+    return rows.map((r) => r['name'] as String).toList();
+  }
+
   Future<PrepositionDetails?> getPrepositionDetails(int cardId) async {
     final db = await _db;
     final result = await db.query(
@@ -356,6 +429,7 @@ class CardRepository {
     List<VerbConjugation>? conjugations,
     NounDetails? nounDetails,
     PrepositionDetails? prepositionDetails,
+    List<String>? tags,
   }) async {
     final db = await _db;
     await db.transaction((txn) async {
@@ -365,6 +439,10 @@ class CardRepository {
         where: 'id = ?',
         whereArgs: [card.id],
       );
+
+      if (tags != null) {
+        await _saveTags(txn, card.id!, tags);
+      }
 
       if (verbDetails != null) {
         await txn

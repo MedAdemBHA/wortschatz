@@ -130,6 +130,10 @@ class _DeckDetailScreenState extends ConsumerState<DeckDetailScreen>
                     mastered: list
                         .where((c) => c.review?.status == 'mastered')
                         .length,
+                    // Verbs are practiced via Practice → Verbs & Conjugation,
+                    // so the review session only covers the other card types.
+                    reviewable:
+                        list.where((c) => c.type != CardType.verb).length,
                     deckId: widget.deckId,
                   );
                 },
@@ -318,12 +322,13 @@ class _ExpandableFab extends StatelessWidget {
 // ── Stats Card ────────────────────────────────────────────────────
 
 class _DeckStatsCard extends StatelessWidget {
-  final int total, due, mastered, deckId;
+  final int total, due, mastered, reviewable, deckId;
 
   const _DeckStatsCard({
     required this.total,
     required this.due,
     required this.mastered,
+    required this.reviewable,
     required this.deckId,
   });
 
@@ -351,10 +356,13 @@ class _DeckStatsCard extends StatelessWidget {
             SizedBox(
               width: double.infinity,
               child: ElevatedButton.icon(
-                onPressed:
-                    due > 0 ? () => context.push('/review/$deckId') : null,
+                onPressed: reviewable > 0
+                    ? () => context.push('/review/$deckId')
+                    : null,
                 icon: const Icon(Icons.play_arrow),
-                label: Text(due > 0 ? '${s.startReview} ($due)' : s.noCardsDue),
+                label: Text(reviewable > 0
+                    ? '${s.startReview} ($reviewable)'
+                    : s.startReview),
               ),
             ),
           ],
