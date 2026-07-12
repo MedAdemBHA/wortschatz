@@ -9,10 +9,12 @@ import '../models/practice_question.dart';
 import '../presentation/widgets/practice_prompt_card.dart';
 import 'practice_exercise.dart';
 
-/// Typing recall: show the German word/phrase, type the translation.
-/// Used by the Vocabulary content tile. Works for any card type.
+/// Typing recall. Normal direction shows the German word/phrase and asks for
+/// the translation (recognition); [reverse] shows the translation and asks
+/// for the German (production). Works for any card type.
 class TypingExercise extends PracticeExercise {
-  const TypingExercise();
+  final bool reverse;
+  const TypingExercise({this.reverse = false});
 
   @override
   ExerciseType get type => ExerciseType.typing;
@@ -26,9 +28,10 @@ class TypingExercise extends PracticeExercise {
   @override
   Color get accentColor => AppColors.warning;
 
-  // The answer is the native translation → render RTL-friendly.
+  // Normal: the answer is the native translation → render RTL-friendly.
+  // Reverse: the answer is German → LTR.
   @override
-  bool get answerLtr => false;
+  bool get answerLtr => reverse;
 
   @override
   Future<List<PracticeQuestion>> generate(PracticeConfig? config) async {
@@ -49,8 +52,8 @@ class TypingExercise extends PracticeExercise {
       for (final c in cards)
         PracticeQuestion(
           card: c,
-          prompt: c.front,
-          answer: c.back,
+          prompt: reverse ? c.back : c.front,
+          answer: reverse ? c.front : c.back,
           hint: c.example,
         ),
     ];
@@ -62,7 +65,9 @@ class TypingExercise extends PracticeExercise {
 
   @override
   InputSpec inputSpec(BuildContext context, PracticeQuestion question) =>
-      InputSpec(hintText: context.strings.typeNativeHint);
+      reverse
+          ? InputSpec(hintText: context.strings.typeGermanHint)
+          : InputSpec(hintText: context.strings.typeNativeHint);
 
   @override
   Widget buildPrompt(
@@ -72,38 +77,45 @@ class TypingExercise extends PracticeExercise {
   ) {
     final s = context.strings;
     final card = question.card;
+
+    final promptText = Text(
+      question.prompt,
+      style: const TextStyle(
+        fontSize: 34,
+        fontWeight: FontWeight.bold,
+        height: 1.15,
+      ),
+      textAlign: TextAlign.center,
+    );
+
     return PracticePromptCard(
       accent: accentColor,
       badge: PromptBadge(label: _typeLabel(s, card.type), accent: accentColor),
       trailing: Text(
-        s.inGerman,
+        reverse ? s.inNative : s.inGerman,
         style: TextStyle(
           color: Theme.of(context).colorScheme.onSurfaceVariant,
           fontSize: 12,
           fontWeight: FontWeight.w500,
         ),
       ),
-      footer: (card.example != null && card.example!.isNotEmpty)
+      // In reverse mode the example sentence contains the German answer, so
+      // showing it would give the answer away.
+      footer: (!reverse && card.example != null && card.example!.isNotEmpty)
           ? PromptHintPill(
               icon: Icons.menu_book_rounded,
               text: card.example!,
               italic: true,
             )
           : null,
-      child: Directionality(
-        textDirection: TextDirection.ltr,
-        child: FittedBox(
-          fit: BoxFit.scaleDown,
-          child: Text(
-            card.front,
-            style: const TextStyle(
-              fontSize: 34,
-              fontWeight: FontWeight.bold,
-              height: 1.15,
-            ),
-            textAlign: TextAlign.center,
-          ),
-        ),
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: reverse
+            ? promptText
+            : Directionality(
+                textDirection: TextDirection.ltr,
+                child: promptText,
+              ),
       ),
     );
   }
@@ -121,4 +133,3 @@ String _typeLabel(AppStrings s, CardType type) {
       return '🔗 ${s.preposition}';
   }
 }
-

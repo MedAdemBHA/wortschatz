@@ -9,12 +9,16 @@ class PracticeConfig {
   final PracticePreset preset;
   final CardType? cardTypeFilter;
 
+  /// Production practice: show the native translation and ask for the German.
+  final bool reverse;
+
   const PracticeConfig({
     this.deckId,
     this.deckName,
     this.sessionSize = 20,
     this.preset = PracticePreset.balanced,
     this.cardTypeFilter,
+    this.reverse = false,
   });
 
   double get newRatio => const {
@@ -37,6 +41,7 @@ class PracticeConfig {
     int? sessionSize,
     PracticePreset? preset,
     CardType? cardTypeFilter,
+    bool? reverse,
     bool clearDeck = false,
   }) =>
       PracticeConfig(
@@ -45,5 +50,6 @@ class PracticeConfig {
         sessionSize: sessionSize ?? this.sessionSize,
         preset: preset ?? this.preset,
         cardTypeFilter: cardTypeFilter ?? this.cardTypeFilter,
+        reverse: reverse ?? this.reverse,
       );
 }

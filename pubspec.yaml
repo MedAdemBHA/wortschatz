@@ -1,7 +1,7 @@
 name: wortschatz
 description: German learning app for Tunisian self-learners. Built with Flutter + SQLite.
 publish_to: 'none'
-version: 1.0.1+2
+version: 1.1.0+3
 
 environment:
   sdk: '>=3.0.0 <4.0.0'
@@ -30,10 +30,10 @@ dependencies:
   # UI
   flutter_animate: ^4.5.0
   fl_chart: ^0.68.0
-  google_fonts: ^6.2.1
+  google_fonts: ^8.1.0
 
   # Utilities
-  intl: ^0.19.0
+  intl: ^0.20.2
   uuid: ^4.4.0
 
   # Notifications
@@ -47,6 +47,12 @@ dependencies:
   # Export / Import
   share_plus: ^10.1.4
   file_picker: ^8.1.6
+
+  # Text-to-speech (German pronunciation)
+  flutter_tts: ^4.2.0
+
+  # Speech recognition (repeat-the-word practice)
+  speech_to_text: ^7.0.0
 
 dev_dependencies:
   flutter_test:

@@ -1,4 +1,5 @@
 import 'package:sqflite/sqflite.dart';
+import '../utils/verb_forms.dart';
 
 class _VerbSeed {
   final String inf, back, example, stamm, aux;
@@ -262,7 +263,7 @@ Future<void> seedDatabase(Database db) async {
     ),
   ];
 
-  final persons = ['ich', 'du', 'er/sie/es', 'wir', 'ihr', 'sie/Sie'];
+  const persons = conjugationPersons;
 
   for (final v in verbs) {
     final cardId = await db.insert('cards', {
@@ -295,18 +296,19 @@ Future<void> seedDatabase(Database db) async {
         'form': v.praet[i],
       });
     }
-    final stammParts = v.stamm.split(RegExp(r'\s*–\s*|\s*\|\s*'));
-    final participle = stammParts.length >= 3 ? stammParts[2].trim() : '';
-    if (participle.isNotEmpty) {
-      final List<String> auxConjs = v.aux == 'sein'
-          ? ['bin', 'bist', 'ist', 'sind', 'seid', 'sind']
-          : ['habe', 'hast', 'hat', 'haben', 'habt', 'haben'];
-      for (int i = 0; i < 6; i++) {
+    final perfekt = buildPerfektForms(
+      infinitiv: v.inf,
+      verbType: 'irregular',
+      auxiliary: v.aux,
+      stammformen: v.stamm,
+    );
+    if (perfekt != null) {
+      for (final entry in perfekt.entries) {
         await db.insert('verb_conjugations', {
           'card_id': cardId,
           'tense': 'perfekt',
-          'person': persons[i],
-          'form': '${auxConjs[i]} $participle',
+          'person': entry.key,
+          'form': entry.value,
         });
       }
     }

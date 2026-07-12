@@ -2,8 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../../core/constants/app_strings.dart';
+import '../../../../core/services/tts_service.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/utils/srs_algorithm.dart';
+import '../../../../core/utils/verb_forms.dart';
 import '../../../../shared/models/card.dart';
 import '../../../cards/data/card_repository.dart';
 import '../../../practice/models/practice_config.dart';
@@ -29,6 +31,12 @@ class _ReviewSessionScreenState extends ConsumerState<ReviewSessionScreen> {
   int? _sessionId;
   late final DateTime _startTime;
 
+  /// Production direction: show the translation first, reveal the German.
+  late bool _reverse = widget.config?.reverse ?? false;
+
+  /// Cram mode: ratings don't touch the SRS schedule.
+  bool _cram = false;
+
   @override
   void initState() {
     super.initState();
@@ -49,8 +57,12 @@ class _ReviewSessionScreenState extends ConsumerState<ReviewSessionScreen> {
         newRatio: cfg.newRatio,
         type: cfg.cardTypeFilter,
       );
+    } else if (widget.deckId != null) {
+      // Deck review is always available, regardless of due dates. Verbs are
+      // excluded — they have their own conjugation exercise under Practice.
+      cards = await cardRepo.getDeckReviewCards(widget.deckId!);
     } else {
-      cards = await cardRepo.getDueCards(deckId: widget.deckId);
+      cards = await cardRepo.getDueCards();
     }
     final sessionId = await reviewRepo.startSession();
     if (!mounted) return;
@@ -62,16 +74,34 @@ class _ReviewSessionScreenState extends ConsumerState<ReviewSessionScreen> {
   }
 
   Future<void> _rate(int rating) async {
-    final card = _queue[_currentIndex];
+    var card = _queue[_currentIndex];
     final reviewRepo = ReviewRepository();
-    if (card.review != null) {
-      await reviewRepo.rateCard(
+    if (!_cram && card.review != null) {
+      final result = await reviewRepo.rateCard(
         cardId: card.id!,
         current: card.review!,
         rating: rating,
       );
+      // Keep the in-memory card in sync so a re-queued copy rates correctly.
+      card = card.copyWith(
+        review: ReviewData(
+          cardId: card.id!,
+          easeFactor: result.easeFactor,
+          interval: result.interval,
+          repetitions: result.repetitions,
+          dueDate: result.dueDate,
+          lastReviewed: DateTime.now().millisecondsSinceEpoch,
+          status: result.status,
+        ),
+      );
     }
     if (rating >= SrsAlgorithm.good) _correct++;
+
+    // "Again" puts the card back at the end of this session's queue, so it
+    // keeps coming around until it sticks.
+    if (rating == SrsAlgorithm.again) {
+      _queue.add(card);
+    }
 
     if (_currentIndex + 1 >= _queue.length) {
       final elapsed = DateTime.now().difference(_startTime);
@@ -176,8 +206,35 @@ class _ReviewSessionScreenState extends ConsumerState<ReviewSessionScreen> {
           ],
         ),
         actions: [
+          IconButton(
+            tooltip: s.direction,
+            icon: Icon(
+              Icons.swap_horiz,
+              color: _reverse ? AppColors.primary : null,
+            ),
+            onPressed: () => setState(() {
+              _reverse = !_reverse;
+              _showBack = false;
+            }),
+          ),
+          IconButton(
+            tooltip: s.cramMode,
+            icon: Icon(
+              Icons.fitness_center,
+              size: 20,
+              color: _cram ? AppColors.primary : null,
+            ),
+            onPressed: () {
+              setState(() => _cram = !_cram);
+              if (_cram) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(content: Text('${s.cramMode}: ${s.cramModeDesc}')),
+                );
+              }
+            },
+          ),
           SizedBox(
-            width: 72,
+            width: 64,
             child: Center(
               child: Directionality(
                 textDirection: TextDirection.ltr,
@@ -210,6 +267,7 @@ class _ReviewSessionScreenState extends ConsumerState<ReviewSessionScreen> {
                           key: ValueKey(_showBack),
                           card: card,
                           showBack: _showBack,
+                          reverse: _reverse,
                           strings: s,
                         ),
                       ),
@@ -243,12 +301,14 @@ class _ReviewSessionScreenState extends ConsumerState<ReviewSessionScreen> {
 class _CardWidget extends StatefulWidget {
   final StudyCard card;
   final bool showBack;
+  final bool reverse;
   final AppStrings strings;
 
   const _CardWidget({
     super.key,
     required this.card,
     required this.showBack,
+    required this.reverse,
     required this.strings,
   });
 
@@ -260,6 +320,14 @@ class _CardWidgetState extends State<_CardWidget> {
   Map<String, Map<String, String>> _conjMap = {};
   bool _conjLoaded = false;
   String? _stammformen;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.showBack && widget.card.type == CardType.verb) {
+      _loadConj();
+    }
+  }
 
   @override
   void didUpdateWidget(_CardWidget old) {
@@ -288,19 +356,13 @@ class _CardWidgetState extends State<_CardWidget> {
 
     // Dynamically generate Perfekt if missing
     if (!map.containsKey('perfekt') && vd != null) {
-      final stammParts = vd.stammformen != null ? vd.stammformen!.split(RegExp(r'\s*–\s*|\s*\|\s*')) : <String>[];
-      final participle = stammParts.length >= 3 ? stammParts[2].trim() : '';
-      if (participle.isNotEmpty && vd.auxiliary != null) {
-        final List<String> auxConjs = vd.auxiliary == 'sein'
-            ? ['bin', 'bist', 'ist', 'sind', 'seid', 'sind']
-            : ['habe', 'hast', 'hat', 'haben', 'habt', 'haben'];
-        final Map<String, String> generatedPerfekt = {};
-        final persons = ['ich', 'du', 'er/sie/es', 'wir', 'ihr', 'sie/Sie'];
-        for (int i = 0; i < 6; i++) {
-          generatedPerfekt[persons[i]] = '${auxConjs[i]} $participle';
-        }
-        map['perfekt'] = generatedPerfekt;
-      }
+      final perfekt = buildPerfektForms(
+        infinitiv: vd.infinitiv,
+        verbType: vd.verbType,
+        auxiliary: vd.auxiliary,
+        stammformen: vd.stammformen,
+      );
+      if (perfekt != null) map['perfekt'] = perfekt;
     }
 
     setState(() {
@@ -361,22 +423,36 @@ class _CardWidgetState extends State<_CardWidget> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // Type badge
-            Align(
-              alignment: AlignmentDirectional.topEnd,
-              child: Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                decoration: BoxDecoration(
-                  color: color.withOpacity(0.1),
-                  borderRadius: BorderRadius.circular(8),
+            // Top row: pronunciation button + type badge. The speaker is
+            // hidden while the German side is still the hidden answer.
+            Row(
+              children: [
+                if (!widget.reverse || showBack)
+                  IconButton(
+                    tooltip: strings.listen,
+                    visualDensity: VisualDensity.compact,
+                    icon: Icon(Icons.volume_up_rounded, color: color),
+                    onPressed: () => TtsService.instance.speak(card.front),
+                  )
+                else
+                  const SizedBox(height: 40),
+                const Spacer(),
+                Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: color.withOpacity(0.1),
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Text(
+                    _typeLabel(),
+                    style: TextStyle(
+                        color: color,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600),
+                  ),
                 ),
-                child: Text(
-                  _typeLabel(),
-                  style: TextStyle(
-                      color: color, fontSize: 12, fontWeight: FontWeight.w600),
-                ),
-              ),
+              ],
             ),
             Expanded(
               child: Center(
@@ -384,11 +460,13 @@ class _CardWidgetState extends State<_CardWidget> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.center,
                     children: [
-                      // Front text
+                      // Front text (German, or the translation in reverse)
                       Directionality(
-                        textDirection: TextDirection.ltr,
+                        textDirection: widget.reverse
+                            ? Directionality.of(context)
+                            : TextDirection.ltr,
                         child: Text(
-                          card.front,
+                          widget.reverse ? card.back : card.front,
                           style: const TextStyle(
                             fontSize: 34,
                             fontWeight: FontWeight.bold,
@@ -401,14 +479,19 @@ class _CardWidgetState extends State<_CardWidget> {
                         const SizedBox(height: 20),
                         Divider(color: Theme.of(context).dividerColor),
                         const SizedBox(height: 16),
-                        // Back: translation
-                        Text(
-                          card.back,
-                          style: const TextStyle(
-                            fontSize: 26,
-                            fontWeight: FontWeight.w600,
+                        // Back: the other side of the card
+                        Directionality(
+                          textDirection: widget.reverse
+                              ? TextDirection.ltr
+                              : Directionality.of(context),
+                          child: Text(
+                            widget.reverse ? card.front : card.back,
+                            style: const TextStyle(
+                              fontSize: 26,
+                              fontWeight: FontWeight.w600,
+                            ),
+                            textAlign: TextAlign.center,
                           ),
-                          textAlign: TextAlign.center,
                         ),
                         // Verb: stammformen + conjugation table
                         if (card.type == CardType.verb) ...[
@@ -688,7 +771,7 @@ class _ConjugationTableState extends State<_ConjugationTable> {
     'Futur',
     'Imperativ'
   ];
-  static const _persons = ['ich', 'du', 'er/sie/es', 'wir', 'ihr', 'sie/Sie'];
+  static const _persons = conjugationPersons;
 
   String _selected = 'praesens';
 

@@ -91,11 +91,14 @@ class _AddCardScreenState extends ConsumerState<AddCardScreen> {
       setState(() => _loadingEdit = false);
       return;
     }
+    final tags = await repo.getTagsForCard(widget.editCardId!);
+    if (!mounted) return;
     setState(() {
       _selectedType = card.type;
       _back.text = card.back;
       _example.text = card.example ?? '';
       _notes.text = card.notes ?? '';
+      _tags = tags;
     });
     if (card.type == CardType.verb) {
       final vd = await repo.getVerbDetails(widget.editCardId!);
@@ -256,6 +259,7 @@ class _AddCardScreenState extends ConsumerState<AddCardScreen> {
         conjugations: conjugations,
         nounDetails: nounDetails,
         prepositionDetails: prepDetails,
+        tags: _tags,
       );
     } else {
       await repo.insertCard(
@@ -264,6 +268,7 @@ class _AddCardScreenState extends ConsumerState<AddCardScreen> {
         conjugations: conjugations,
         nounDetails: nounDetails,
         prepositionDetails: prepDetails,
+        tags: _tags,
       );
     }
 
